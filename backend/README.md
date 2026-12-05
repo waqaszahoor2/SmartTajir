@@ -195,6 +195,9 @@ important data before applying a migration, then run from `backend/`:
 Tests use isolated SQLite databases and mock Google API interactions; they do
 not require real OAuth credentials or overwrite the production database.
 
+Most recent full backend run: **112 passed** with one upstream Starlette
+deprecation warning. Ruff completed successfully.
+
 ## Project layout
 
 ```text
