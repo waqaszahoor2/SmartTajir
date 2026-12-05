@@ -184,7 +184,7 @@ async def restore_production(
     )
     expected_sha256 = metadata.checksum_sha256 if metadata is not None else None
     db.close()
-    database.dispose()
+    database.dispose(release_instance_lock=False)
     restored_target = target.replace_production(
         file_name,
         settings.effective_database_path,

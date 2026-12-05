@@ -77,9 +77,10 @@ class Database:
                 f"Could not initialize SQLite database: {exc}"
             ) from exc
 
-    def dispose(self) -> None:
+    def dispose(self, release_instance_lock: bool = True) -> None:
         self.engine.dispose()
-        self._release_instance_lock()
+        if release_instance_lock:
+            self._release_instance_lock()
 
     def _acquire_instance_lock(self) -> None:
         if self.settings.app_env == "test" or self._instance_lock_file is not None:

@@ -71,6 +71,10 @@ def test_production_database_rejects_a_second_backend_process(tmp_path) -> None:
     with pytest.raises(DatabaseUnavailableError, match="Another backend process"):
         second.initialize()
 
+    first.dispose(release_instance_lock=False)
+    with pytest.raises(DatabaseUnavailableError, match="Another backend process"):
+        second.initialize()
+
     first.dispose()
     second.initialize()
     second.dispose()
