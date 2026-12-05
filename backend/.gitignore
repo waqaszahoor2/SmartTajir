@@ -21,6 +21,9 @@ coverage.xml
 !.env.example
 *.pem
 *.key
+*credentials*.json
+*token*.json
+*oauth*.json
 
 # Local databases and backups
 *.db

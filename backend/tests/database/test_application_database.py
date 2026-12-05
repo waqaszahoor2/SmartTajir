@@ -5,7 +5,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import text
 
 from app.core.config import Settings
-from app.db.database import Database
+from app.db.database import Database, DatabaseUnavailableError
 from app.main import create_app
 
 
@@ -56,6 +56,23 @@ def test_connection_survives_app_restart(tmp_path) -> None:
     with second.transaction() as db:
         value = db.execute(text("SELECT id FROM restart_marker")).scalar_one()
     assert value == 7
+    second.dispose()
+
+
+def test_production_database_rejects_a_second_backend_process(tmp_path) -> None:
+    settings = Settings(
+        app_env="production",
+        database_path=tmp_path / "single-process.db",
+    )
+    first = Database(settings)
+    first.initialize()
+    second = Database(settings)
+
+    with pytest.raises(DatabaseUnavailableError, match="Another backend process"):
+        second.initialize()
+
+    first.dispose()
+    second.initialize()
     second.dispose()
 
 

@@ -17,6 +17,7 @@ from app.core.errors import (
     validation_error_handler,
 )
 from app.core.logging import configure_logging
+from app.core.restore_guard import RestoreCoordinationMiddleware, RestoreCoordinator
 from app.db.database import Database
 from app.db.dependencies import configure_database
 
@@ -25,6 +26,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or Settings()
     configure_logging(settings)
     database = Database(settings)
+    restore_coordinator = RestoreCoordinator()
     app_settings = settings
 
     @asynccontextmanager
@@ -36,6 +38,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         configure_database(database)
         logging.getLogger(__name__).info("%s startup complete", settings.app_name)
         scheduled_task = None
+        drive_task = None
         if settings.backup_interval_hours > 0:
             async def scheduled_backups() -> None:
                 from app.services.backup_service import BackupService
@@ -44,13 +47,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 while True:
                     await asyncio.sleep(interval)
                     try:
-                        with database.transaction() as db_session:
-                            BackupService(
-                                database,
-                                settings,
-                                db_session,
-                                None,
-                            ).create_backup()
+                        async with restore_coordinator.request():
+                            with database.transaction() as db_session:
+                                BackupService(
+                                    database,
+                                    settings,
+                                    db_session,
+                                    None,
+                                ).create_backup()
                     except Exception as exc:
                         logging.getLogger(__name__).error(
                             "Scheduled backup failed: %s",
@@ -58,6 +62,76 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                         )
 
             scheduled_task = asyncio.create_task(scheduled_backups())
+        if settings.drive_auto_upload:
+            async def upload_pending_backups() -> None:
+                from datetime import datetime, timezone
+                from sqlalchemy import select
+                from app.models import AuditEvent, BackupMetadata
+                from app.services.drive_service import DriveService
+
+                interval = settings.drive_upload_interval_minutes * 60
+                while True:
+                    await asyncio.sleep(interval)
+                    token_file = (
+                        settings.drive_token_file
+                        if settings.drive_token_file is not None
+                        else settings.effective_database_path.parent / "google_drive_token.json"
+                    )
+                    backup_dir = (
+                        settings.backup_dir
+                        if settings.backup_dir is not None
+                        else settings.effective_database_path.parent / "backups"
+                    )
+                    service = DriveService(
+                        settings.drive_credentials_file,
+                        token_file,
+                        settings.drive_folder_id,
+                        settings.drive_callback_url,
+                        (
+                            settings.drive_token_key_file
+                            if settings.drive_token_key_file is not None
+                            else settings.effective_database_path.parent / "google_drive_token.key"
+                        ),
+                    )
+                    if not await service.is_online():
+                        continue
+                    try:
+                        async with restore_coordinator.request():
+                            with database.transaction() as db_session:
+                                records = db_session.scalars(
+                                    select(BackupMetadata).where(
+                                        BackupMetadata.drive_file_id.is_(None)
+                                    )
+                                ).all()
+                                for record in records:
+                                    file_path = backup_dir / record.file_name
+                                    if not file_path.is_file():
+                                        continue
+                                    try:
+                                        uploaded = await service.upload_encrypted(file_path)
+                                        record.drive_file_id = uploaded["id"]
+                                        record.drive_uploaded_at = datetime.now(timezone.utc)
+                                        db_session.add(
+                                            AuditEvent(
+                                                actor_user_id=None,
+                                                event_type="backup.drive_uploaded",
+                                                resource_type="backup",
+                                                resource_id=record.id,
+                                                details=f'{{"file_name":"{record.file_name}","drive_file_id":"{uploaded["id"]}"}}',
+                                            )
+                                        )
+                                    except Exception as exc:
+                                        logging.getLogger(__name__).warning(
+                                            "Pending backup Drive upload failed: %s",
+                                            exc,
+                                        )
+                    except Exception as exc:
+                        logging.getLogger(__name__).warning(
+                            "Drive upload loop failed: %s",
+                            exc,
+                        )
+
+            drive_task = asyncio.create_task(upload_pending_backups())
         try:
             yield
         finally:
@@ -65,6 +139,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 scheduled_task.cancel()
                 try:
                     await scheduled_task
+                except asyncio.CancelledError:
+                    pass
+            if drive_task is not None:
+                drive_task.cancel()
+                try:
+                    await drive_task
                 except asyncio.CancelledError:
                     pass
             database.dispose()
@@ -76,7 +156,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         lifespan=lifespan,
     )
     app.state.settings = app_settings
+    app.state.restore_coordinator = restore_coordinator
 
+    app.add_middleware(
+        RestoreCoordinationMiddleware,
+        coordinator=restore_coordinator,
+    )
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origins,

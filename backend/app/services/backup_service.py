@@ -10,8 +10,11 @@ from app.core.config import Settings
 from app.core.errors import AppError
 from app.core.rbac import Principal
 from app.db.database import Database
-from app.models import AuditEvent, BackupMetadata
-from app.services.encryption_service import EncryptionService
+from app.models import AuditEvent, BackupMetadata, BackupQueue, BackupQueueStatus
+from app.services.encryption_service import (
+    EncryptionService,
+    get_recovery_passphrase,
+)
 from app.services.retention_service import RetentionService
 
 
@@ -75,11 +78,21 @@ class BackupService:
                 source.close()
 
             plaintext = temp_snapshot.read_bytes()
-            encryption = EncryptionService.load_or_create(
-                self.key_file,
-                self.settings.backup_master_key,
-            )
-            envelope = encryption.encrypt(plaintext)
+            passphrase = get_recovery_passphrase()
+            if passphrase is not None:
+                encryption = EncryptionService.load_or_create(
+                    self.key_file,
+                    self.settings.backup_master_key,
+                )
+                envelope = encryption.encrypt_passphrase(plaintext, passphrase)
+                encryption_version = "aes-256-gcm-argon2id-v2"
+            else:
+                encryption = EncryptionService.load_or_create(
+                    self.key_file,
+                    self.settings.backup_master_key,
+                )
+                envelope = encryption.encrypt(plaintext)
+                encryption_version = "aes-256-gcm-v1"
             temp_encrypted.write_bytes(envelope)
             os.chmod(temp_encrypted, 0o600)
             temp_encrypted.replace(target)
@@ -96,10 +109,22 @@ class BackupService:
         metadata = BackupMetadata(
             file_name=file_name,
             checksum_sha256=cipher_sha256,
-            encryption_algorithm="AES-256-GCM",
+            encryption_algorithm=encryption_version,
             size_bytes=target.stat().st_size,
         )
         self.db.add(metadata)
+        self.db.flush()
+        queue = BackupQueue(
+            backup_id=metadata.id,
+            backup_metadata_id=metadata.id,
+            local_file_path=str(target),
+            file_name=file_name,
+            checksum_sha256=cipher_sha256,
+            file_size=target.stat().st_size,
+            encryption_version=encryption_version,
+            status=BackupQueueStatus.PENDING,
+        )
+        self.db.add(queue)
         self.db.add(
             AuditEvent(
                 actor_user_id=self.principal.user.id if self.principal is not None else None,

@@ -12,6 +12,8 @@ from app.db.database import Database
 from app.models import Base, Product, BackupMetadata
 from app.models import User
 from app.services.backup_service import BackupService
+from app.api.v1.backups import _resolve_backup_file
+from app.core.restore_guard import RestoreCoordinator
 from app.services.drive_service import DriveService, DriveUploadError
 from app.services.encryption_service import EncryptionError, EncryptionService
 from app.services.restore_service import RestoreService
@@ -58,7 +60,7 @@ def test_snapshot_encrypts_and_lists_backup(tmp_path) -> None:
             db,
             principal,
         ).create_backup()
-        assert metadata.encryption_algorithm == "AES-256-GCM"
+        assert metadata.encryption_algorithm == "aes-256-gcm-v1"
         assert metadata.file_name.endswith(".stajir")
         assert metadata.size_bytes > 0
 
@@ -230,3 +232,129 @@ def test_drive_rejects_unconfigured_or_plaintext(tmp_path) -> None:
             await DriveService(None).upload_encrypted(plaintext)
 
     asyncio.run(run())
+
+
+def test_drive_backup_path_rejects_traversal_and_accepts_child_file(tmp_path) -> None:
+    backup_dir = tmp_path / "backups"
+    backup_dir.mkdir()
+    backup_file = backup_dir / "valid.stajir"
+    backup_file.write_bytes(b"STAJIRBK")
+
+    assert _resolve_backup_file(backup_dir, backup_file.name) == backup_file.resolve()
+    with pytest.raises(AppError) as exc:
+        _resolve_backup_file(backup_dir, "..\\outside.stajir")
+    assert exc.value.code == "BACKUP_NOT_FOUND"
+
+
+def test_restore_coordinator_waits_for_active_requests_and_blocks_new_ones() -> None:
+    async def run() -> None:
+        coordinator = RestoreCoordinator()
+        restore_started = asyncio.Event()
+        allow_restore_exit = asyncio.Event()
+        request_started = asyncio.Event()
+
+        async def restore() -> None:
+            async with coordinator.restore():
+                restore_started.set()
+                await allow_restore_exit.wait()
+
+        async def request() -> None:
+            async with coordinator.request():
+                request_started.set()
+
+        async with coordinator.request():
+            restore_task = asyncio.create_task(restore())
+            await asyncio.sleep(0)
+            assert not restore_started.is_set()
+
+        await asyncio.wait_for(restore_started.wait(), timeout=1)
+        request_task = asyncio.create_task(request())
+        await asyncio.sleep(0)
+        assert not request_started.is_set()
+
+        allow_restore_exit.set()
+        await restore_task
+        await asyncio.wait_for(request_started.wait(), timeout=1)
+        await request_task
+
+    asyncio.run(run())
+
+
+def test_drive_authorization_requires_credentials_file(tmp_path) -> None:
+    service = DriveService(
+        credentials_file=tmp_path / "missing_client.json",
+        token_file=tmp_path / "drive_token.json",
+    )
+
+    with pytest.raises(DriveUploadError, match="credentials file"):
+        service.authorization_url()
+
+
+def test_drive_oauth_state_callback_saves_private_token(tmp_path, monkeypatch) -> None:
+    credentials_file = tmp_path / "google_credentials.json"
+    credentials_file.write_text("{}", encoding="utf-8")
+    token_file = tmp_path / "google_drive_token.json"
+
+    class FakeCredentials:
+        refresh_token = "refresh-token"
+        valid = True
+
+        def to_json(self) -> str:
+            return '{"refresh_token":"refresh-token","token":"access-token"}'
+
+    class FakeFlow:
+        credentials = FakeCredentials()
+
+        @classmethod
+        def from_client_secrets_file(cls, *_args, **_kwargs):
+            return cls()
+
+        def authorization_url(self, **_kwargs):
+            return "https://accounts.google.test/authorize", "test-state"
+
+        def fetch_token(self, code: str) -> None:
+            assert code == "test-code"
+
+    monkeypatch.setattr(
+        "app.services.drive_service.Flow",
+        FakeFlow,
+    )
+
+    service = DriveService(
+        credentials_file=credentials_file,
+        token_file=token_file,
+        callback_url="http://127.0.0.1:8000/api/v1/backups/drive/callback",
+    )
+    authorization_url, state = service.authorization_url()
+    assert authorization_url.startswith("https://accounts.google.test/")
+    assert state == "test-state"
+
+    result = service.complete_authorization("test-code", state)
+    assert result["authorized"] is True
+    assert token_file.is_file()
+
+    with pytest.raises(DriveUploadError, match="invalid or expired"):
+        service.complete_authorization("test-code", state)
+
+
+def test_drive_status_and_authorize_endpoints(owner_client) -> None:
+    client, csrf = owner_client
+
+    status = client.get("/api/v1/backups/drive/status")
+    assert status.status_code == 200
+    assert status.json()["authorized"] is False
+
+    authorized = client.post(
+        "/api/v1/backups/drive/authorize",
+        headers={"X-CSRF-Token": csrf},
+    )
+    assert authorized.status_code == 200
+    assert authorized.json()["authorized"] is False
+    assert "credentials file" in authorized.json()["error"].lower()
+
+    callback = client.get(
+        "/api/v1/backups/drive/callback",
+        params={"code": "bad-code", "state": "bad-state"},
+    )
+    assert callback.status_code == 200
+    assert callback.json()["authorized"] is False

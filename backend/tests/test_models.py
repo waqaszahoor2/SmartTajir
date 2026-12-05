@@ -61,6 +61,7 @@ def test_all_required_model_tables_are_registered(tmp_path) -> None:
         "expenses",
         "audit_events",
         "backup_metadata",
+        "backup_queue",
         "business_settings",
     } == tables
     database.dispose()

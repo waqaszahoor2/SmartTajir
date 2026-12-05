@@ -32,6 +32,7 @@ enforced on the backend.
 - `/api/v1/expenses/*` - operating expenses
 - `/api/v1/reports/*` - reports and analytics
 - `/api/v1/nlp/*` - approved NLP backend boundary
+- `/api/v1/backups/*` - encrypted backup, restore, retention and Google Drive
 - `/api/v1/audit/*` - audit event access is exposed through `/api/v1/nlp/audit`
 
 ## Error contract

@@ -10,6 +10,7 @@
 - RBAC role-permission matrix
 - Decimal-based POS and report calculations
 - AES-256-GCM encrypted backup and restore services
+- Google OAuth authorization and pending encrypted backup upload
 - Backend-only NLP integration boundary
 - No frontend or `nlp_engine/` files were modified
 
@@ -83,7 +84,7 @@ cd D:\Smart_Tajir\backend
 
 ## Actual results
 
-- Full suite: 106 passed, 1 warning
+- Full suite: 109 passed, 1 warning
 - Overall coverage: 81%
 - Ruff lint: passed
 - Dependency check: no broken requirements
@@ -91,8 +92,8 @@ cd D:\Smart_Tajir\backend
 - Alembic drift check: no new upgrade operations
 - Python compilation: passed
 
-The 106-test count includes all existing tests and new application, security,
-and edge-test modules.
+The 109-test count includes all existing tests and new application, security,
+edge-test, and Google Drive OAuth/backup modules.
 
 ## Coverage limitations
 

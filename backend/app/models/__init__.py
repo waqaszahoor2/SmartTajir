@@ -13,6 +13,8 @@ from app.models.identity import (
 from app.models.other import (
     AuditEvent,
     BackupMetadata,
+    BackupQueue,
+    BackupQueueStatus,
     BusinessSettings,
     Customer,
     Expense,
@@ -46,6 +48,8 @@ __all__ = [
     "Base",
     "AuditEvent",
     "BackupMetadata",
+    "BackupQueue",
+    "BackupQueueStatus",
     "BusinessSettings",
     "Category",
     "Customer",

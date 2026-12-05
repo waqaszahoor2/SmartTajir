@@ -29,7 +29,7 @@ def test_fresh_database_creation(monkeypatch, tmp_path) -> None:
     assert "users" in tables
     assert "sales" in tables
     assert "purchases" in tables
-    assert len(tables - {"alembic_version"}) == 26
+    assert len(tables - {"alembic_version"}) == 27
     database.dispose()
 
 

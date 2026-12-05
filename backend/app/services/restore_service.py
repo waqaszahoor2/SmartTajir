@@ -6,7 +6,12 @@ from pathlib import Path
 from app.core.errors import AppError
 from app.core.rbac import Principal
 from app.models import AuditEvent
-from app.services.encryption_service import EncryptionError, EncryptionService
+from app.services.encryption_service import (
+    EncryptionError,
+    EncryptionService,
+    PASSPHRASE_MAGIC,
+    get_recovery_passphrase,
+)
 from app.models import Base
 
 
@@ -31,11 +36,20 @@ class RestoreService:
         if expected_sha256 is not None and cipher_sha256 != expected_sha256:
             raise AppError("BACKUP_INTEGRITY_FAILED", "Backup checksum mismatch", 400)
         try:
+            data = source.read_bytes()
             encryption = EncryptionService.load_or_create(
                 self.key_file,
                 self.configured_key,
             )
-            plaintext = encryption.decrypt(source.read_bytes())
+            if data.startswith(PASSPHRASE_MAGIC):
+                passphrase = get_recovery_passphrase()
+                if passphrase is None:
+                    raise EncryptionError(
+                        "Recovery passphrase must be unlocked before restore"
+                    )
+                plaintext = encryption.decrypt_passphrase(data, passphrase)
+            else:
+                plaintext = encryption.decrypt(data)
         except EncryptionError as exc:
             raise AppError("BACKUP_AUTHENTICATION_FAILED", str(exc), 400) from exc
 

@@ -1,3 +1,4 @@
+import enum
 from datetime import datetime
 from decimal import Decimal
 from typing import Optional
@@ -68,6 +69,55 @@ class BackupMetadata(Base):
     checksum_sha256: Mapped[str] = mapped_column(String(64), unique=True)
     encryption_algorithm: Mapped[str] = mapped_column(String(50))
     size_bytes: Mapped[int]
+    drive_file_id: Mapped[Optional[str]] = mapped_column(
+        String(255), nullable=True
+    )
+    drive_uploaded_at: Mapped[Optional[datetime]] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
+
+
+class BackupQueueStatus(str, enum.Enum):
+    PENDING = "pending"
+    UPLOADING = "uploading"
+    UPLOADED = "uploaded"
+    RETRY_WAIT = "retry_wait"
+    FAILED = "failed"
+    CANCELLED = "cancelled"
+
+
+class BackupQueue(Base):
+    __tablename__ = "backup_queue"
+    __table_args__ = (
+        Index("ix_backup_queue_status", "status"),
+        Index("ix_backup_queue_created", "created_at"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_uuid)
+    backup_id: Mapped[str] = mapped_column(String(36), unique=True)
+    backup_metadata_id: Mapped[Optional[str]] = mapped_column(
+        ForeignKey("backup_metadata.id", ondelete="CASCADE"), nullable=True
+    )
+    local_file_path: Mapped[str] = mapped_column(String(2048))
+    file_name: Mapped[str] = mapped_column(String(255), unique=True)
+    checksum_sha256: Mapped[str] = mapped_column(String(64), unique=True)
+    file_size: Mapped[int]
+    encryption_version: Mapped[str] = mapped_column(String(20), default="aes-256-gcm-v1")
+    status: Mapped[BackupQueueStatus] = mapped_column(
+        default=BackupQueueStatus.PENDING
+    )
+    retry_count: Mapped[int] = mapped_column(default=0)
+    last_attempt_at: Mapped[Optional[datetime]] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    last_error: Mapped[Optional[str]] = mapped_column(String(1024), nullable=True)
+    drive_file_id: Mapped[Optional[str]] = mapped_column(
+        String(255), nullable=True
+    )
+    uploaded_at: Mapped[Optional[datetime]] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
 
 

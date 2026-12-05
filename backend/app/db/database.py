@@ -1,3 +1,4 @@
+import os
 from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
@@ -22,6 +23,7 @@ class Database:
         self.settings = settings
         self.path = settings.effective_database_path
         self.engine = self._create_engine()
+        self._instance_lock_file = None
         self.sessions = sessionmaker(
             bind=self.engine,
             autocommit=False,
@@ -64,17 +66,62 @@ class Database:
         event.listen(self.engine, "connect", self.configure_connection)
 
     def initialize(self) -> None:
+        self._acquire_instance_lock()
         self.bind()
         try:
             with self.engine.connect() as connection:
                 connection.execute(text("SELECT 1"))
         except SQLAlchemyError as exc:
+            self._release_instance_lock()
             raise DatabaseUnavailableError(
                 f"Could not initialize SQLite database: {exc}"
             ) from exc
 
     def dispose(self) -> None:
         self.engine.dispose()
+        self._release_instance_lock()
+
+    def _acquire_instance_lock(self) -> None:
+        if self.settings.app_env == "test" or self._instance_lock_file is not None:
+            return
+
+        lock_path = self.path.with_suffix(self.path.suffix + ".app.lock")
+        lock_file = lock_path.open("a+b")
+        try:
+            if lock_file.seek(0, os.SEEK_END) == 0:
+                lock_file.write(b"\0")
+                lock_file.flush()
+            lock_file.seek(0)
+            if os.name == "nt":
+                import msvcrt
+
+                msvcrt.locking(lock_file.fileno(), msvcrt.LK_NBLCK, 1)
+            else:
+                import fcntl
+
+                fcntl.flock(lock_file.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError as exc:
+            lock_file.close()
+            raise DatabaseUnavailableError(
+                "Another backend process is already using this SQLite database"
+            ) from exc
+        self._instance_lock_file = lock_file
+
+    def _release_instance_lock(self) -> None:
+        lock_file = self._instance_lock_file
+        if lock_file is None:
+            return
+        if os.name == "nt":
+            import msvcrt
+
+            lock_file.seek(0)
+            msvcrt.locking(lock_file.fileno(), msvcrt.LK_UNLCK, 1)
+        else:
+            import fcntl
+
+            fcntl.flock(lock_file.fileno(), fcntl.LOCK_UN)
+        lock_file.close()
+        self._instance_lock_file = None
 
     def session(self) -> Session:
         return self.sessions()
