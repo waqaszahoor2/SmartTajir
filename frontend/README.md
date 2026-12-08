@@ -1,11 +1,12 @@
 # SMART TAJIR frontend
 
-The downloaded prototype remains at `index.html`. The React + TypeScript
-application is in `client/`; it calls the same-origin FastAPI API and does not
-keep mock business data.
+`index.html` is the single-file demo prototype. Open it in a browser; no
+build step or server is required, and its demo data lives in the page.
 
-From `frontend/client`, run `npm install` once, then `npm run dev`. Vite proxies
-`/api` to `http://127.0.0.1:8000`. Run `npm run build` to generate `frontend/dist`;
+The React + TypeScript application is in `client/`. It calls the same-origin
+FastAPI API and does not keep mock business data. From `frontend/client`, run
+`npm install` once, then `npm run dev`. Vite proxies `/api` to
+`http://127.0.0.1:8000`. Run `npm run build` to generate `frontend/dist`;
 FastAPI serves that build at `/` and its bundled assets at `/assets`.
 
 The production frontend currently requires a network connection. Offline
