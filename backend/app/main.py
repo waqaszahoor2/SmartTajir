@@ -1,6 +1,7 @@
 from contextlib import asynccontextmanager
 import asyncio
 from pathlib import Path
+import sys
 from typing import AsyncIterator
 
 from fastapi import FastAPI, HTTPException
@@ -198,7 +199,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(backups_router, prefix="/api/v1")
     from app.api.v1.settings import router as settings_router
     app.include_router(settings_router, prefix="/api/v1")
-    frontend_build = Path(__file__).resolve().parents[2] / "frontend" / "dist"
+    bundle_root = getattr(sys, "_MEIPASS", None)
+    project_root = Path(bundle_root) if bundle_root else Path(__file__).resolve().parents[2]
+    frontend_build = project_root / "frontend" / "dist"
     frontend_assets = frontend_build / "assets"
     if frontend_assets.is_dir():
         app.mount(
