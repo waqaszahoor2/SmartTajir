@@ -83,6 +83,7 @@ class CatalogService:
             sku=payload.sku.strip(),
             barcode=payload.barcode,
             name=payload.name.strip(),
+            unit=payload.unit.strip(),
             selling_price=payload.selling_price,
             cost_price=payload.cost_price,
             tax_rate=payload.tax_rate,
@@ -120,6 +121,7 @@ class CatalogService:
         for field in (
             "category_id",
             "name",
+            "unit",
             "selling_price",
             "cost_price",
             "tax_rate",
@@ -128,7 +130,11 @@ class CatalogService:
         ):
             value = getattr(payload, field)
             if value is not None:
-                setattr(product, field, value.strip() if field == "name" and value else value)
+                setattr(
+                    product,
+                    field,
+                    value.strip() if field in {"name", "unit"} and value else value,
+                )
         self.db.flush()
         self.audit(principal, "catalog.product.updated", product.id, {"sku": product.sku})
         return product

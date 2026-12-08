@@ -32,16 +32,3 @@ class StockAdjustmentCommand(BaseModel):
     reason: str = Field(min_length=3, max_length=255)
     idempotency_key: str = Field(min_length=1, max_length=100)
     confirmation: Literal[True]
-
-
-class SupplierPriceComparisonCommand(BaseModel):
-    product_id: str
-
-
-class PurchaseDraftCommand(BaseModel):
-    supplier_id: str
-    product_id: str
-    quantity: Decimal = Field(gt=Decimal("0"))
-    unit_price: Decimal = Field(ge=Decimal("0"))
-    idempotency_key: str = Field(min_length=1, max_length=100)
-    confirmation: Literal[True]

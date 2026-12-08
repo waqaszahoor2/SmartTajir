@@ -3,6 +3,7 @@
 ## Stock operations
 
 - `GET /api/v1/inventory/balances/{product_id}`
+- `GET /api/v1/inventory/balances` - all product balances and minimum-stock status
 - `POST /api/v1/inventory/adjustments/{product_id}`
 - `POST /api/v1/inventory/reconcile/{product_id}`
 - `GET /api/v1/inventory/movements/{product_id}`

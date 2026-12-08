@@ -31,9 +31,7 @@ def test_permission_matrix_covers_all_roles() -> None:
     assert "users.manage" not in ROLE_PERMISSION_MATRIX["Manager"]
     assert "users.manage" not in ROLE_PERMISSION_MATRIX["Accountant"]
     assert "users.manage" not in ROLE_PERMISSION_MATRIX["Employee"]
-    assert "procurement.approve" in ROLE_PERMISSION_MATRIX["Manager"]
-    assert "procurement.approve" not in ROLE_PERMISSION_MATRIX["Accountant"]
-    assert "procurement.approve" not in ROLE_PERMISSION_MATRIX["Employee"]
+    assert not any(permission.startswith("procurement.") for permission in PERMISSIONS)
 
 
 def test_owner_setup_seeds_roles_and_permissions(tmp_path) -> None:

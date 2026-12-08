@@ -17,8 +17,11 @@ def test_owner_manager_accountant_employee_role_matrix_is_complete() -> None:
     }
     assert "expenses.write" in ROLE_PERMISSION_MATRIX["Manager"]
     assert "expenses.write" not in ROLE_PERMISSION_MATRIX["Accountant"]
-    assert "procurement.approve" in ROLE_PERMISSION_MATRIX["Manager"]
-    assert "procurement.approve" not in ROLE_PERMISSION_MATRIX["Accountant"]
+    assert not any(
+        permission.startswith("procurement.")
+        for permissions in ROLE_PERMISSION_MATRIX.values()
+        for permission in permissions
+    )
     assert "reports.employee" not in ROLE_PERMISSION_MATRIX["Employee"]
     assert "users.manage" not in ROLE_PERMISSION_MATRIX["Employee"]
 

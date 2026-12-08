@@ -52,17 +52,13 @@ def test_all_required_model_tables_are_registered(tmp_path) -> None:
         "receipts",
         "sale_returns",
         "sale_return_items",
-        "suppliers",
-        "supplier_quotations",
-        "purchases",
-        "purchase_items",
-        "purchase_approvals",
         "customers",
         "expenses",
         "audit_events",
         "backup_metadata",
         "backup_queue",
         "business_settings",
+        "legacy_procurement_archive",
     } == tables
     database.dispose()
 

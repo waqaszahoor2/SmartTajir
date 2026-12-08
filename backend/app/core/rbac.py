@@ -23,9 +23,6 @@ PERMISSIONS = {
     "reports.financial",
     "expenses.write",
     "reports.employee",
-    "procurement.read",
-    "procurement.write",
-    "procurement.approve",
     "users.read",
     "users.write",
     "users.manage",
@@ -48,9 +45,6 @@ ROLE_PERMISSION_MATRIX = {
         "reports.sales",
         "reports.financial",
         "expenses.write",
-        "procurement.read",
-        "procurement.write",
-        "procurement.approve",
         "users.read",
     },
     "Accountant": {
@@ -59,7 +53,6 @@ ROLE_PERMISSION_MATRIX = {
         "sales.read",
         "reports.sales",
         "reports.financial",
-        "procurement.read",
     },
     "Employee": {
         "catalog.read",

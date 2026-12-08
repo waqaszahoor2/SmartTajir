@@ -13,9 +13,11 @@ Login attempts are rate-limited by client address and normalized username.
 
 ## Cookies
 
-- `smart_tajir_session`: HTTP-only, Secure in production, SameSite=Strict.
-- `smart_tajir_csrf`: SameSite=Strict, returned with the login/setup response
-  so the frontend can send `X-CSRF-Token`.
+- `smart_tajir_session`: HTTP-only, Secure in production, SameSite=Strict,
+  scoped to `/api`.
+- `smart_tajir_csrf`: SameSite=Strict, readable by same-origin frontend code,
+  scoped to `/`, and returned with login/setup so the frontend can send
+  `X-CSRF-Token`.
 
 The session and CSRF raw secrets are never written to the database. Only
 SHA-256 hashes are stored.
@@ -28,7 +30,8 @@ SHA-256 hashes are stored.
 - `DELETE /api/v1/auth/sessions/{session_id}`
 
 Logout and session revocation require matching CSRF cookie and header values.
-Expired or revoked sessions are rejected.
+Expired or revoked sessions are rejected. Mutations accept the exact same
+origin or an explicitly configured CORS origin.
 
 ## Audit events
 

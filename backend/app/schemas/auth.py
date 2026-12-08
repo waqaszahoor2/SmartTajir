@@ -21,6 +21,13 @@ class AuthUserResponse(BaseModel):
     id: str
     username: str
     status: str
+    roles: list[str]
+
+
+class UserCreateRequest(BaseModel):
+    username: str = Field(min_length=3, max_length=80)
+    password: str = Field(min_length=12, max_length=128)
+    role: str = Field(pattern=r"^(Manager|Accountant|Employee)$")
 
 
 class AuthSessionResponse(BaseModel):

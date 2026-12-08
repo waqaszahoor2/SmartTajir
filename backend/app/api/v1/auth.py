@@ -2,6 +2,7 @@ from fastapi import APIRouter, Depends, Request, Response
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.core.auth import hash_password
 from app.core.config import Settings
 from app.core.errors import AppError
 from app.db.dependencies import get_db_session
@@ -12,6 +13,7 @@ from app.schemas.auth import (
     AuthUserResponse,
     LoginRequest,
     OwnerSetupRequest,
+    UserCreateRequest,
 )
 from app.services.auth_service import (
     CSRF_COOKIE_NAME,
@@ -23,7 +25,13 @@ from app.services.auth_service import (
     setup_owner,
     sha256_hex,
 )
-from app.core.rbac import Principal, change_user_role, require_permission
+from app.core.rbac import (
+    Principal,
+    change_user_role,
+    ensure_rbac,
+    require_permission,
+)
+from app.models import Role, User, UserRole, UserStatus
 
 router = APIRouter(prefix="/auth", tags=["authentication"])
 
@@ -37,7 +45,8 @@ def validate_mutation_origin(request: Request, settings: Settings) -> None:
     origin = request.headers.get("Origin")
     if origin is None:
         return
-    if "*" not in settings.cors_origins and origin not in settings.cors_origins:
+    same_origin = origin == str(request.base_url).rstrip("/")
+    if not same_origin and origin not in settings.cors_origins:
         raise AppError(
             code="ORIGIN_NOT_ALLOWED",
             message="Origin is not allowed",
@@ -80,7 +89,7 @@ def configure_auth_cookies(
         secure=secure,
         samesite="strict",
         max_age=settings.session_ttl_hours * 60 * 60,
-        path="/api",
+        path="/",
     )
 
 
@@ -152,7 +161,7 @@ async def logout_endpoint(
     revoke_session(db, auth_session)
     audit(db, "auth.logout", user.id, {"session_id": auth_session.id})
     response.delete_cookie(SESSION_COOKIE_NAME, path="/api")
-    response.delete_cookie(CSRF_COOKIE_NAME, path="/api")
+    response.delete_cookie(CSRF_COOKIE_NAME, path="/")
     return {"ok": True}
 
 
@@ -161,11 +170,84 @@ async def me_endpoint(
     request: Request,
     db: Session = Depends(get_db_session),
 ) -> AuthUserResponse:
-    user, auth_session = get_authenticated_session(
+    user, _ = get_authenticated_session(
         db, request.cookies.get(SESSION_COOKIE_NAME)
     )
-    del auth_session
-    return AuthUserResponse(id=user.id, username=user.username, status=user.status.value)
+    return AuthUserResponse(
+        id=user.id,
+        username=user.username,
+        status=user.status.value,
+        roles=list(
+            db.scalars(
+                select(Role.name)
+                .join(UserRole, UserRole.role_id == Role.id)
+                .where(UserRole.user_id == user.id)
+            )
+        ),
+    )
+
+
+@router.get("/users")
+async def list_users(
+    db: Session = Depends(get_db_session),
+    principal: Principal = Depends(require_permission("users.read")),
+) -> dict[str, list[dict[str, object]]]:
+    del principal
+    users = db.scalars(select(User).order_by(User.username)).all()
+    return {
+        "items": [
+            {
+                "id": user.id,
+                "username": user.username,
+                "status": user.status.value,
+                "roles": list(
+                    db.scalars(
+                        select(Role.name)
+                        .join(UserRole, UserRole.role_id == Role.id)
+                        .where(UserRole.user_id == user.id)
+                    )
+                ),
+            }
+            for user in users
+        ]
+    }
+
+
+@router.post("/users")
+async def create_user(
+    payload: UserCreateRequest,
+    request: Request,
+    db: Session = Depends(get_db_session),
+    principal: Principal = Depends(require_permission("users.manage")),
+) -> dict[str, object]:
+    validate_mutation_origin(request, get_settings(request))
+    validate_csrf(request, db)
+    username = payload.username.strip().lower()
+    if db.scalar(select(User).where(User.username == username)) is not None:
+        raise AppError(
+            code="USERNAME_ALREADY_EXISTS",
+            message="That username is already in use",
+            status_code=409,
+        )
+    user = User(
+        username=username,
+        password_hash=hash_password(payload.password),
+        status=UserStatus.ACTIVE,
+        is_active=True,
+    )
+    db.add(user)
+    db.flush()
+    roles = ensure_rbac(db)
+    role = roles[payload.role]
+    db.add(UserRole(user_id=user.id, role_id=role.id))
+    audit(db, "auth.user_created", principal.user.id, {"user_id": user.id})
+    db.flush()
+    return {
+        "id": user.id,
+        "username": user.username,
+        "status": user.status.value,
+        "roles": [payload.role],
+    }
 
 
 @router.get("/sessions", response_model=list[AuthSessionResponse])
@@ -223,6 +305,7 @@ async def grant_role_endpoint(
     db: Session = Depends(get_db_session),
     principal: Principal = Depends(require_permission("users.manage")),
 ) -> dict[str, bool]:
+    validate_mutation_origin(request, get_settings(request))
     validate_csrf(request, db)
     change_user_role(db, principal, user_id, role_name, grant=True)
     return {"ok": True}
@@ -236,6 +319,7 @@ async def revoke_role_endpoint(
     db: Session = Depends(get_db_session),
     principal: Principal = Depends(require_permission("users.manage")),
 ) -> dict[str, bool]:
+    validate_mutation_origin(request, get_settings(request))
     validate_csrf(request, db)
     change_user_role(db, principal, user_id, role_name, grant=False)
     return {"ok": True}

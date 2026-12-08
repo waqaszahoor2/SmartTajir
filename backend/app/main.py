@@ -1,10 +1,13 @@
 from contextlib import asynccontextmanager
 import asyncio
+from pathlib import Path
 from typing import AsyncIterator
 
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.exceptions import RequestValidationError
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 
 from app.api.v1.health import router as health_router
 from app.api.v1.database import router as database_router
@@ -183,8 +186,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(inventory_router, prefix="/api/v1")
     from app.api.v1.pos import router as pos_router
     app.include_router(pos_router, prefix="/api/v1")
-    from app.api.v1.procurement import router as procurement_router
-    app.include_router(procurement_router, prefix="/api/v1")
     from app.api.v1.customers import router as customers_router
     app.include_router(customers_router, prefix="/api/v1")
     from app.api.v1.expenses import router as expenses_router
@@ -195,6 +196,27 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(nlp_router, prefix="/api/v1")
     from app.api.v1.backups import router as backups_router
     app.include_router(backups_router, prefix="/api/v1")
+    from app.api.v1.settings import router as settings_router
+    app.include_router(settings_router, prefix="/api/v1")
+    frontend_build = Path(__file__).resolve().parents[2] / "frontend" / "dist"
+    frontend_assets = frontend_build / "assets"
+    if frontend_assets.is_dir():
+        app.mount(
+            "/assets",
+            StaticFiles(directory=frontend_assets),
+            name="frontend-assets",
+        )
+
+    @app.get("/", include_in_schema=False)
+    async def frontend_index() -> FileResponse:
+        index_file = frontend_build / "index.html"
+        if not index_file.is_file():
+            raise HTTPException(
+                status_code=503,
+                detail="Frontend build is missing. Run npm run build in frontend/client.",
+            )
+        return FileResponse(index_file)
+
     return app
 
 

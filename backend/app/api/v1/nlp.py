@@ -12,7 +12,6 @@ from app.models import AuditEvent
 from app.schemas.nlp import (
     NLPResponse,
     ProductCreateCommand,
-    PurchaseDraftCommand,
     StockAdjustmentCommand,
 )
 from app.services.nlp_boundary import NLPBoundaryError, NLPBoundaryService
@@ -94,31 +93,6 @@ async def nlp_stock_adjustment(
     del validate_user, auth_session
     return run_nlp_action(
         lambda: NLPBoundaryService(db, principal).create_stock_adjustment(payload)
-    )
-
-
-@router.get("/suppliers/compare/{product_id}")
-async def nlp_compare_supplier_prices(
-    product_id: str,
-    db: Session = Depends(get_db_session),
-    principal: Principal = Depends(require_permission("procurement.read")),
-) -> NLPResponse:
-    return run_nlp_action(
-        lambda: NLPBoundaryService(db, principal).compare_supplier_prices(product_id)
-    )
-
-
-@router.post("/purchases/drafts")
-async def nlp_purchase_draft(
-    payload: PurchaseDraftCommand,
-    request: Request,
-    db: Session = Depends(get_db_session),
-    principal: Principal = Depends(require_permission("procurement.write")),
-) -> NLPResponse:
-    validate_user, auth_session = validate_csrf(request, db)
-    del validate_user, auth_session
-    return run_nlp_action(
-        lambda: NLPBoundaryService(db, principal).create_purchase_draft(payload)
     )
 
 

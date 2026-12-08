@@ -4,6 +4,7 @@ from sqlalchemy.orm import Session
 from app.api.v1.auth import get_settings, validate_csrf, validate_mutation_origin
 from app.core.rbac import Principal, require_permission
 from app.db.dependencies import get_db_session
+from app.repositories.report_repository import ReportRepository
 from app.schemas.inventory import (
     InventoryBalanceResponse,
     StockAdjustment,
@@ -13,6 +14,15 @@ from app.schemas.inventory import (
 from app.services.inventory_service import InventoryService
 
 router = APIRouter(prefix="/inventory", tags=["inventory"])
+
+
+@router.get("/balances")
+async def list_balances(
+    db: Session = Depends(get_db_session),
+    principal: Principal = Depends(require_permission("inventory.read")),
+) -> dict[str, list[dict[str, object]]]:
+    del principal
+    return {"items": ReportRepository(db).inventory_status()}
 
 
 @router.get("/balances/{product_id}", response_model=InventoryBalanceResponse)

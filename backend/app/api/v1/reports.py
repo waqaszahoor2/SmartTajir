@@ -9,7 +9,6 @@ from app.core.rbac import Principal, require_permission
 from app.db.dependencies import get_db_session
 from app.models import AuditEvent
 from app.repositories.report_repository import ReportRepository
-from app.repositories.procurement_repository import ProcurementRepository
 from app.services.inventory_service import InventoryService
 
 router = APIRouter(prefix="/reports", tags=["reports"])
@@ -134,34 +133,6 @@ async def inventory_report(
             {"id": product.id, "sku": product.sku, "name": product.name}
             for product in InventoryService(db).low_stock()
         ],
-    }
-
-
-@router.get("/purchases")
-async def purchase_history(
-    page: int = Query(default=1, ge=1),
-    page_size: int = Query(default=20, ge=1, le=100),
-    db: Session = Depends(get_db_session),
-    principal: Principal = Depends(require_permission("reports.financial")),
-) -> dict:
-    del principal
-    purchases = ProcurementRepository(db).list_purchases()
-    start = (page - 1) * page_size
-    paged = purchases[start:start + page_size]
-    return {
-        "items": [
-            {
-                "id": purchase.id,
-                "supplier_id": purchase.supplier_id,
-                "status": purchase.status.value,
-                "total_amount": str(purchase.total_amount),
-                "created_at": purchase.created_at.isoformat(),
-            }
-            for purchase in paged
-        ],
-        "total": len(purchases),
-        "page": page,
-        "page_size": page_size,
     }
 
 

@@ -3,18 +3,14 @@ from sqlalchemy.orm import Session
 
 from app.core.rbac import Principal
 from app.models import AuditEvent
-from app.repositories.procurement_repository import ProcurementRepository
 from app.repositories.report_repository import ReportRepository
 from app.schemas.catalog import ProductCreate
-from app.schemas.procurement import PurchaseCreate, PurchaseItemCreate
 from app.schemas.nlp import (
     ProductCreateCommand,
-    PurchaseDraftCommand,
     StockAdjustmentCommand,
 )
 from app.services.catalog_service import CatalogService
 from app.services.inventory_service import InventoryService
-from app.services.procurement_service import ProcurementService
 
 
 class NLPBoundaryError(Exception):
@@ -124,47 +120,4 @@ class NLPBoundaryService:
             "product_id": balance.product_id,
             "quantity": str(balance.quantity),
             "movement_id": movement.id if movement is not None else None,
-        }
-
-    def compare_supplier_prices(self, product_id: str) -> dict:
-        self.require_permission("procurement.read")
-        quotations = ProcurementRepository(self.db).compare_product_quotations(product_id)
-        return {
-            "items": [
-                {
-                    "supplier_id": quotation.supplier_id,
-                    "supplier_sku": quotation.supplier_sku,
-                    "unit_price": str(quotation.unit_price),
-                }
-                for quotation in quotations
-            ]
-        }
-
-    def create_purchase_draft(self, command: PurchaseDraftCommand) -> dict:
-        self.require_permission("procurement.write")
-        if command.confirmation is not True:
-            raise NLPBoundaryError("CONFIRMATION_REQUIRED", "Sensitive write requires confirmation")
-        purchase = ProcurementService(self.db).create_purchase(
-            PurchaseCreate(
-                supplier_id=command.supplier_id,
-                idempotency_key=command.idempotency_key,
-                items=[
-                    PurchaseItemCreate(
-                        product_id=command.product_id,
-                        quantity=command.quantity,
-                        unit_price=command.unit_price,
-                    )
-                ],
-            ),
-            self.principal,
-        )
-        self.audit(
-            "nlp.procurement.purchase.created",
-            purchase.id,
-            {"supplier_id": purchase.supplier_id, "total": str(purchase.total_amount)},
-        )
-        return {
-            "id": purchase.id,
-            "status": purchase.status.value,
-            "total_amount": str(purchase.total_amount),
         }

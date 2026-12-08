@@ -19,7 +19,6 @@ Expense writes and reads require `reports.financial`.
 - `GET /api/v1/reports/sales?start=<UTC>&end=<UTC>`
 - `GET /api/v1/reports/products/top?start=<UTC>&end=<UTC>&limit=10`
 - `GET /api/v1/reports/inventory`
-- `GET /api/v1/reports/purchases`
 - `GET /api/v1/reports/employee-activity?start=<UTC>&end=<UTC>`
 
 Sales and inventory reports require `reports.sales`. Financial reports require

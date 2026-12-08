@@ -8,7 +8,6 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.models.base import Base, new_uuid, utc_now
 
 if TYPE_CHECKING:
-    from app.models.procurement import PurchaseItem
     from app.models.sales import SaleItem
 
 
@@ -50,6 +49,7 @@ class Product(Base):
     sku: Mapped[str] = mapped_column(String(80), unique=True)
     barcode: Mapped[Optional[str]] = mapped_column(String(100), nullable=True)
     name: Mapped[str] = mapped_column(String(200))
+    unit: Mapped[str] = mapped_column(String(30), default="unit", server_default="unit")
     selling_price: Mapped[Decimal] = mapped_column(Numeric(18, 2))
     cost_price: Mapped[Decimal] = mapped_column(Numeric(18, 2), default=Decimal("0"))
     tax_rate: Mapped[Decimal] = mapped_column(Numeric(5, 2), default=Decimal("0"))
@@ -68,7 +68,6 @@ class Product(Base):
     )
     stock_movements: Mapped[list["StockMovement"]] = relationship(back_populates="product")
     sale_items: Mapped[list["SaleItem"]] = relationship(back_populates="product")
-    purchase_items: Mapped[list["PurchaseItem"]] = relationship(back_populates="product")
 
 
 class InventoryBalance(Base):

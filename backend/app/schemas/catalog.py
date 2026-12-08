@@ -30,6 +30,7 @@ class ProductCreate(BaseModel):
     sku: str = Field(min_length=1, max_length=80)
     barcode: Optional[str] = Field(default=None, max_length=100)
     name: str = Field(min_length=1, max_length=200)
+    unit: str = Field(default="unit", min_length=1, max_length=30)
     selling_price: Decimal = Field(ge=Decimal("0"))
     cost_price: Decimal = Field(default=Decimal("0"), ge=Decimal("0"))
     tax_rate: Decimal = Field(default=Decimal("0"), ge=Decimal("0"), le=Decimal("100"))
@@ -50,6 +51,7 @@ class ProductUpdate(BaseModel):
     sku: Optional[str] = Field(default=None, min_length=1, max_length=80)
     barcode: Optional[str] = Field(default=None, max_length=100)
     name: Optional[str] = Field(default=None, min_length=1, max_length=200)
+    unit: Optional[str] = Field(default=None, min_length=1, max_length=30)
     selling_price: Optional[Decimal] = Field(default=None, ge=Decimal("0"))
     cost_price: Optional[Decimal] = Field(default=None, ge=Decimal("0"))
     tax_rate: Optional[Decimal] = Field(
@@ -65,6 +67,7 @@ class ProductResponse(BaseModel):
     sku: str
     barcode: Optional[str]
     name: str
+    unit: str
     selling_price: Decimal
     cost_price: Decimal
     tax_rate: Decimal

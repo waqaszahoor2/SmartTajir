@@ -40,12 +40,19 @@ def test_owner_setup_and_duplicate_prevention(tmp_path) -> None:
         response = client.post(
             "/api/v1/auth/setup-owner",
             json={"username": "  Owner  ", "password": "strong-owner-password"},
+            headers={"Origin": "http://testserver"},
         )
 
         assert response.status_code == 200
         assert "csrf_token" in response.json()
         assert SESSION_COOKIE_NAME in client.cookies
         assert CSRF_COOKIE_NAME in client.cookies
+        csrf_cookie = next(
+            value
+            for value in response.headers.get_list("set-cookie")
+            if value.startswith(f"{CSRF_COOKIE_NAME}=")
+        )
+        assert "; Path=/;" in csrf_cookie
 
         duplicate = client.post(
             "/api/v1/auth/setup-owner",
@@ -83,6 +90,7 @@ def test_login_failures_password_verification_and_me(tmp_path) -> None:
         me = client.get("/api/v1/auth/me")
         assert me.status_code == 200
         assert me.json()["username"] == "owner"
+        assert "csrf_token" not in me.json()
         assert "password_hash" not in me.json()
 
 

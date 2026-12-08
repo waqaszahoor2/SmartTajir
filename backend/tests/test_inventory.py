@@ -18,6 +18,35 @@ from app.services.inventory_service import InventoryService
 from app.core.config import Settings
 
 
+def test_inventory_balance_list_exposes_live_catalog_stock(owner_client) -> None:
+    client, csrf_token = owner_client
+    product = client.post(
+        "/api/v1/catalog/products",
+        headers={"X-CSRF-Token": csrf_token},
+        json={
+            "sku": "BAL-001",
+            "name": "Balance Item",
+            "selling_price": "12.50",
+            "minimum_stock": "4",
+        },
+    )
+    assert product.status_code == 200
+
+    response = client.get("/api/v1/inventory/balances")
+
+    assert response.status_code == 200
+    assert response.json()["items"] == [
+        {
+            "product_id": product.json()["id"],
+            "name": "Balance Item",
+            "sku": "BAL-001",
+            "quantity": "0.000",
+            "minimum_stock": "4.000",
+            "low_stock": True,
+        }
+    ]
+
+
 def prepare_inventory_database(tmp_path, name: str) -> tuple[Settings, Database, Principal]:
     settings = Settings(app_env="test", test_database_path=tmp_path / name)
     database = Database(settings)

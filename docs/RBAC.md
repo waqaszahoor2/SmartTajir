@@ -2,8 +2,8 @@
 
 ## Roles
 
-- **Owner**: complete administrative, financial, procurement, audit, and settings access.
-- **Manager**: catalog, inventory, sales, reports, and procurement operations.
+- **Owner**: complete administrative, financial, audit, and settings access.
+- **Manager**: catalog, inventory, sales, and reports.
 - **Accountant**: read-only catalog/inventory/sales and sales/financial reports.
 - **Employee**: catalog and inventory reads plus sales reads/writes.
 
@@ -16,7 +16,6 @@
 | sales.read/write/return | Yes | read/write/return | read | read/write |
 | reports.sales/financial | Yes | sales/financial | sales/financial | No |
 | reports.employee | Yes | No | No | No |
-| procurement.read/write/approve | Yes | read/write/approve | read | No |
 | users.read/write/manage | Yes | read | No | No |
 | audit.read/settings.manage | Yes | No | No | No |
 | expenses.write | Yes | Yes | No | No |

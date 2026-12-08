@@ -3,7 +3,15 @@ from datetime import datetime
 from decimal import Decimal
 from typing import Optional
 
-from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Index, Numeric, String
+from sqlalchemy import (
+    CheckConstraint,
+    DateTime,
+    ForeignKey,
+    Index,
+    Numeric,
+    String,
+    UniqueConstraint,
+)
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.models.base import Base, new_uuid, utc_now
@@ -131,3 +139,20 @@ class BusinessSettings(Base):
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utc_now, onupdate=utc_now
     )
+
+
+class LegacyProcurementArchive(Base):
+    __tablename__ = "legacy_procurement_archive"
+    __table_args__ = (
+        UniqueConstraint(
+            "record_type",
+            "source_id",
+            name="uq_legacy_procurement_archive_type_source",
+        ),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_uuid)
+    record_type: Mapped[str] = mapped_column(String(40))
+    source_id: Mapped[str] = mapped_column(String(36))
+    payload_json: Mapped[str] = mapped_column(String())
+    archived_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)

@@ -17,9 +17,8 @@ not a database.
   trusted.
 - **Retail operations:** product and category catalog, inventory balances and
   movements, point-of-sale sales and payments, receipts, returns and
-  cancellations, suppliers, quotations, purchase approvals and receiving,
-  customers, and expenses.
-- **Reports and audit:** sales, product, inventory, purchase, and employee
+  cancellations, customers, and expenses.
+- **Reports and audit:** sales, product, inventory, and employee
   activity reports, plus audit events for protected business actions.
 - **NLP boundary:** narrowly scoped backend endpoints for approved NLP
   operations. The NLP component does not receive direct database connections
@@ -111,10 +110,9 @@ All versioned routes use `/api/v1`.
 | `/catalog` | Product and category create, read, and update. |
 | `/inventory` | Balances, adjustments, reconciliation, movements, low-stock and valuation. |
 | `/pos` | Sales, payments, receipts, returns, and cancellation. |
-| `/procurement` | Suppliers, quotations, purchases, approvals, and receiving. |
 | `/customers`, `/expenses` | Customer and expense management. |
-| `/reports` | Sales, daily/weekly/monthly, top-product, inventory, purchasing, and employee-activity reports. |
-| `/nlp` | Approved sales, stock, low-stock, supplier comparison, purchase draft, and audit operations. |
+| `/reports` | Sales, daily/weekly/monthly, top-product, inventory, and employee-activity reports. |
+| `/nlp` | Approved sales, stock, low-stock, and audit operations. |
 | `/backups` | Local backup history, creation, restore, retention, Drive authorization/status/upload, and queue status. |
 | `/health`, `/database/health` | Application and database health checks. |
 
@@ -224,5 +222,7 @@ backend/
   intended Google Cloud project before production use.
 - Protect both the backup encryption key and the OAuth token-encryption key.
   They are separate secrets with different purposes.
-- The frontend and NLP code are separate project responsibilities; use the API
-  contracts rather than accessing backend database files directly.
+-   The frontend is served by this FastAPI application and uses the versioned API.
+  The NLP boundary must use approved endpoints rather than accessing backend
+  database files directly. Legacy procurement rows are preserved in
+  `legacy_procurement_archive`; supplier and purchasing operations are retired.

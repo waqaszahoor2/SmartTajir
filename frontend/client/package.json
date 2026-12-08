@@ -1,0 +1,67 @@
+{
+  "name": "smart-tajir-frontend",
+  "private": true,
+  "version": "0.1.0",
+  "description": "SMART TAJIR desktop application",
+  "author": "SMART TAJIR",
+  "type": "module",
+  "main": "electron/main.cjs",
+  "scripts": {
+    "dev": "vite",
+    "desktop:dev": "electron .",
+    "build": "tsc -b && vite build",
+    "check": "tsc -b",
+    "lint": "oxlint",
+    "preview": "vite preview",
+    "desktop:backend": "python scripts/build_backend.py",
+    "desktop:portable": "npm run build && npm run desktop:backend && electron-builder --publish never"
+  },
+  "dependencies": {
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.6",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.0",
+    "electron": "^45.6.1",
+    "electron-builder": "^26.18.0",
+    "oxlint": "^1.94.0",
+    "typescript": "~7.0.2",
+    "vite": "^8.4.0"
+  },
+  "build": {
+    "appId": "com.smarttajir.desktop",
+    "productName": "SMART TAJIR",
+    "asar": true,
+    "files": [
+      "electron/**",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "build/backend",
+        "to": "backend",
+        "filter": [
+          "**/*"
+        ]
+      }
+    ],
+    "directories": {
+      "output": "release"
+    },
+    "artifactName": "SMART-TAJIR-${version}-${os}-${arch}.${ext}",
+    "win": {
+      "target": "portable"
+    },
+    "mac": {
+      "target": "zip",
+      "category": "public.app-category.business"
+    },
+    "linux": {
+      "target": "AppImage",
+      "category": "Office"
+    }
+  }
+}
