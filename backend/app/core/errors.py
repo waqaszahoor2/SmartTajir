@@ -4,6 +4,7 @@ from decimal import Decimal
 from fastapi import HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from sqlalchemy.exc import IntegrityError, OperationalError
 from starlette import status
 
 
@@ -72,6 +73,49 @@ async def http_error_handler(request: Request, exc: HTTPException) -> JSONRespon
             "error": {
                 "code": "HTTP_ERROR",
                 "message": str(exc.detail),
+                "details": None,
+            }
+        },
+    )
+
+
+async def integrity_error_handler(request: Request, exc: IntegrityError) -> JSONResponse:
+    del request, exc
+    return JSONResponse(
+        status_code=status.HTTP_409_CONFLICT,
+        content={
+            "error": {
+                "code": "CONFLICT",
+                "message": "Operation conflicts with current data state",
+                "details": None,
+            }
+        },
+    )
+
+
+async def operational_error_handler(
+    request: Request,
+    exc: OperationalError,
+) -> JSONResponse:
+    del request
+    message = str(exc).lower()
+    if "locked" in message or "busy" in message:
+        return JSONResponse(
+            status_code=status.HTTP_409_CONFLICT,
+            content={
+                "error": {
+                    "code": "CONCURRENT_MODIFICATION",
+                    "message": "Database is busy with a concurrent operation; please retry",
+                    "details": None,
+                }
+            },
+        )
+    return JSONResponse(
+        status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+        content={
+            "error": {
+                "code": "INTERNAL_SERVER_ERROR",
+                "message": "An unexpected server error occurred",
                 "details": None,
             }
         },

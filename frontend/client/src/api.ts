@@ -115,6 +115,26 @@ export interface BackupRecord {
   created_at: string
 }
 
+export interface NLPCommandResponse {
+  ok: boolean
+  data: {
+    original_input: string
+    normalized_input: string
+    language_hints: string[]
+    classification_status: string
+    intent: string | null
+    candidate_intents: string[]
+    status?: string
+    requires_confirmation?: boolean
+    message?: string
+    result?: Record<string, unknown>
+  } | null
+  error: {
+    code: string
+    message: string
+  } | null
+}
+
 type ApiRequestInit = Omit<RequestInit, 'body'> & {
   body?: unknown
   csrf?: boolean

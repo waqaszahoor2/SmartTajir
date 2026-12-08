@@ -1,3 +1,4 @@
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.errors import AppError
@@ -16,6 +17,12 @@ class CatalogService:
     def __init__(self, db: Session) -> None:
         self.db = db
         self.repository = CatalogRepository(db)
+
+    def _flush_or_conflict(self, message: str) -> None:
+        try:
+            self.db.flush()
+        except IntegrityError as exc:
+            raise AppError("CONFLICT", message, 409) from exc
 
     def audit(self, principal: Principal, event_type: str, resource_id: str, details: dict) -> None:
         self.db.add(
@@ -41,7 +48,7 @@ class CatalogService:
             is_active=payload.is_active,
         )
         self.db.add(category)
-        self.db.flush()
+        self._flush_or_conflict("Category name already exists")
         self.audit(principal, "catalog.category.created", category.id, {"name": category.name})
         return category
 
@@ -65,7 +72,7 @@ class CatalogService:
             category.parent_id = payload.parent_id
         if payload.is_active is not None:
             category.is_active = payload.is_active
-        self.db.flush()
+        self._flush_or_conflict("Category name already exists")
         self.audit(principal, "catalog.category.updated", category.id, {"name": category.name})
         return category
 
@@ -91,7 +98,7 @@ class CatalogService:
             is_active=payload.is_active,
         )
         self.db.add(product)
-        self.db.flush()
+        self._flush_or_conflict("SKU or barcode already exists")
         self.audit(principal, "catalog.product.created", product.id, {"sku": product.sku})
         return product
 
@@ -135,6 +142,6 @@ class CatalogService:
                     field,
                     value.strip() if field in {"name", "unit"} and value else value,
                 )
-        self.db.flush()
+        self._flush_or_conflict("SKU or barcode already exists")
         self.audit(principal, "catalog.product.updated", product.id, {"sku": product.sku})
         return product

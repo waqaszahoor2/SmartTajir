@@ -30,6 +30,10 @@ def sales_summary_response(db: Session, start: datetime, end: datetime) -> dict:
         "expenses": str(expenses),
         "estimated_net_profit": str(gross_profit - expenses),
         "sale_count": sale_count,
+        "profit_methodology": (
+            "estimated = net sales revenue excluding tax - sold item cost "
+            "- operating expenses; sold item cost uses current product cost"
+        ),
     }
 
 
@@ -56,22 +60,7 @@ async def sales_report(
     principal: Principal = Depends(require_permission("reports.sales")),
 ) -> dict:
     del principal
-    validate_report_range(start, end)
-    revenue, cost, sale_count = ReportRepository(db).sales_summary(start, end)
-    expenses = ReportRepository(db).expenses_summary(start, end)
-    gross_profit = revenue - cost
-    return {
-        "revenue": str(revenue),
-        "cost": str(cost),
-        "gross_profit": str(gross_profit),
-        "expenses": str(expenses),
-        "estimated_net_profit": str(gross_profit - expenses),
-        "sale_count": sale_count,
-        "profit_methodology": (
-            "estimated = net sales revenue excluding tax - sold item cost "
-            "- operating expenses; sold item cost uses current product cost"
-        ),
-    }
+    return sales_summary_response(db, start, end)
 
 
 @router.get("/sales/daily")
