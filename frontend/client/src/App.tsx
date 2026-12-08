@@ -10,6 +10,7 @@ import './App.css'
 
 const navigation: { name: PageName; label: string; group: string }[] = [
   { name: 'dashboard', label: 'Dashboard', group: 'Overview' },
+  { name: 'assistant', label: 'Assistant', group: 'Overview' },
   { name: 'products', label: 'Products', group: 'Catalog' },
   { name: 'categories', label: 'Categories', group: 'Catalog' },
   { name: 'inventory', label: 'Inventory', group: 'Catalog' },

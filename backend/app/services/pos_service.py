@@ -84,11 +84,11 @@ class POSService:
             select(BusinessSettings).where(BusinessSettings.key == "payment_methods")
         )
         if setting is None:
-            return {"cash", "card", "mobile"}
+            return {"cash", "card", "bank", "e-wallet", "mobile"}
         try:
             methods = json.loads(setting.value)
         except json.JSONDecodeError:
-            return {"cash", "card", "mobile"}
+            return {"cash", "card", "bank", "e-wallet", "mobile"}
         return {str(method).strip().lower() for method in methods if str(method).strip()}
 
     def create_sale(

@@ -15,6 +15,10 @@ class NLPResponse(BaseModel):
     error: Optional[NLPError] = None
 
 
+class NLPCommandRequest(BaseModel):
+    text: str = Field(min_length=1, max_length=2000)
+
+
 class ProductCreateCommand(BaseModel):
     sku: str = Field(min_length=1, max_length=80)
     barcode: Optional[str] = Field(default=None, max_length=100)

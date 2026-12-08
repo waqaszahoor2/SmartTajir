@@ -157,6 +157,7 @@ async def logout_endpoint(
     response: Response,
     db: Session = Depends(get_db_session),
 ) -> dict[str, bool]:
+    validate_mutation_origin(request, get_settings(request))
     user, auth_session = validate_csrf(request, db)
     revoke_session(db, auth_session)
     audit(db, "auth.logout", user.id, {"session_id": auth_session.id})

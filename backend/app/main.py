@@ -9,6 +9,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
+from sqlalchemy.exc import IntegrityError, OperationalError
 
 from app.api.v1.health import router as health_router
 from app.api.v1.database import router as database_router
@@ -17,6 +18,8 @@ from app.core.errors import (
     AppError,
     app_error_handler,
     http_error_handler,
+    integrity_error_handler,
+    operational_error_handler,
     unhandled_error_handler,
     validation_error_handler,
 )
@@ -176,6 +179,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.add_exception_handler(AppError, app_error_handler)
     app.add_exception_handler(RequestValidationError, validation_error_handler)
     app.add_exception_handler(HTTPException, http_error_handler)
+    app.add_exception_handler(IntegrityError, integrity_error_handler)
+    app.add_exception_handler(OperationalError, operational_error_handler)
     app.add_exception_handler(Exception, unhandled_error_handler)
     app.include_router(health_router, prefix="/api/v1")
     app.include_router(database_router, prefix="/api/v1")

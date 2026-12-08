@@ -8,6 +8,7 @@ import {
   type Customer,
   type Expense,
   type InventoryRow,
+  type NLPCommandResponse,
   type Product,
   type Sale,
   type SaleResult,
@@ -18,6 +19,7 @@ import {
 
 export type PageName =
   | 'dashboard'
+  | 'assistant'
   | 'products'
   | 'categories'
   | 'inventory'
@@ -422,7 +424,7 @@ function ExpensesPage({ user, onError, onNotice }: PageProps) {
   const [expenses, setExpenses] = useState<Expense[]>([])
   const [loading, setLoading] = useState(true)
   const [form, setForm] = useState({ category: '', amount: '', description: '', incurred_at: '' })
-  const canWrite = user.roles.includes('Owner')
+  const canWrite = user.roles.some((role) => role === 'Owner' || role === 'Manager')
   const refresh = useCallback(async () => {
     try { setExpenses((await apiRequest<{ items: Expense[] }>('/expenses?page_size=100')).items) }
     catch (error) { onError(error) } finally { setLoading(false) }
@@ -565,9 +567,77 @@ function BackupsPage({ onError, onNotice }: PageProps) {
   )
 }
 
+function AssistantPage({ onError }: PageProps) {
+  const [text, setText] = useState('')
+  const [submitting, setSubmitting] = useState(false)
+  const [response, setResponse] = useState<NLPCommandResponse | null>(null)
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    setSubmitting(true)
+    try {
+      setResponse(
+        await apiRequest<NLPCommandResponse>('/nlp/command', {
+          method: 'POST',
+          body: { text },
+        }),
+      )
+    } catch (error) {
+      onError(error)
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  return (
+    <>
+      <PageTitle title="Assistant" description="Offline multilingual command interpreter (English, Urdu, Roman Urdu)." />
+      <section className="panel">
+        <div className="panel-heading"><h2>Run command</h2></div>
+        <form className="inline-form" onSubmit={submit}>
+          <label className="wide">
+            Command
+            <input
+              required
+              maxLength={2000}
+              value={text}
+              onChange={(event) => setText(event.target.value)}
+              placeholder="e.g. Show today's sales, low stock walay products dikhao"
+            />
+          </label>
+          <button className="button primary" type="submit" disabled={submitting}>
+            {submitting ? 'Interpreting…' : 'Send'}
+          </button>
+        </form>
+      </section>
+      {response && (
+        <section className="panel">
+          <div className="panel-heading">
+            <h2>Interpretation</h2>
+            <span className="status">{response.ok ? (response.data?.status ?? 'accepted') : (response.error?.code ?? 'error')}</span>
+          </div>
+          {response.data && (
+            <div className="metric-grid">
+              <article className="metric-card"><span>Intent</span><strong>{response.data.intent ?? 'None'}</strong></article>
+              <article className="metric-card"><span>Languages</span><strong>{response.data.language_hints.join(', ') || '—'}</strong></article>
+              <article className="metric-card"><span>Normalized</span><strong>{response.data.normalized_input}</strong></article>
+            </div>
+          )}
+          {response.error && <p className="inline-error" role="alert">{response.error.code}: {response.error.message}</p>}
+          {response.data?.message && <p className="muted">{response.data.message}</p>}
+          {response.data?.result && (
+            <pre className="panel">{JSON.stringify(response.data.result, null, 2)}</pre>
+          )}
+        </section>
+      )}
+    </>
+  )
+}
+
 export function PageContent({ page, ...props }: PageProps & { page: PageName }) {
   switch (page) {
     case 'dashboard': return <DashboardPage {...props} />
+    case 'assistant': return <AssistantPage {...props} />
     case 'products': return <ProductsPage {...props} />
     case 'categories': return <CategoriesPage {...props} />
     case 'inventory': return <InventoryPage {...props} />
