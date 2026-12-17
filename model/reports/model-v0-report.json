@@ -1,5 +1,5 @@
 {
-  "dataset_examples": 5897,
+  "dataset_examples": 6516,
   "intents": [
     "add_credit",
     "add_expense",
@@ -14,6 +14,7 @@
     "help",
     "low_stock",
     "market_rate",
+    "out_of_scope",
     "product_price",
     "product_stock",
     "profit",
@@ -22,14 +23,14 @@
     "sales_today",
     "supplier_list"
   ],
-  "vocab_features": 15805,
-  "held_out_examples": 885,
-  "held_out_accuracy_synthetic": 0.9842,
+  "vocab_features": 18579,
+  "held_out_examples": 978,
+  "held_out_accuracy_synthetic": 0.9836,
   "unseen_phrasings": 24,
   "unseen_correct": 23,
   "unseen_accuracy": 0.9583,
-  "model_json_bytes": 684028,
-  "model_gz_bytes": 135428,
+  "model_json_bytes": 774112,
+  "model_gz_bytes": 152963,
   "unseen_results": [
     {
       "text": "aj kitni bikri ho gayi hai",
@@ -112,7 +113,7 @@
       "text": "supplier se cheeni mangwani hai",
       "expected": "purchase_order",
       "predicted": "supplier_list",
-      "confidence": 1.0,
+      "confidence": 0.972,
       "ok": false
     },
     {
