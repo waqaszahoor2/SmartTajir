@@ -41,7 +41,6 @@ import type { ChatMessage, Product, PurchaseOrder, Sale, ShopState } from '../ty
 import { dateAgo, money, num } from '../utils/format';
 import { ApiError, nlpApi } from './api';
 import { understandLocally } from './assistant/localModel';
-import { classifyWithCloud } from './assistant/aiKeys';
 
 // ------------------------------------------------------- Web Speech API types
 // (Not in TS's DOM lib — declare the minimal surface the HTML uses.)
@@ -909,28 +908,27 @@ export async function askAssistant(
   }
   const local = reply(question, shop);
   // Local command model v0 (offline): understand intent + slots first.
-  // Low confidence + online -> free cloud router (Gemini/Groq/Z.AI keys from
-  // Settings -> AI Keys); only the command text is sent. Answers still come
+  // Trained local model only — no API keys, no cloud. Answers still come
   // from reply()/backend over real shop data — the model never invents figures.
   const understanding = await understandLocally(question.trim(), {
     products: shop.products.map((p) => p.name),
     customers: shop.contacts.map((c) => c.name),
   }).catch(() => null);
-  let intent = understanding?.intent;
-  let source: ChatMessage['source'] = understanding ? 'local-model' : 'rules';
-  if ((!understanding || understanding.confidence < 0.6) && navigator.onLine) {
-    const cloud = await classifyWithCloud(question.trim()).catch(() => null);
-    if (cloud) {
-      intent = cloud.intent;
-      source = 'cloud';
-    }
-  }
+  const intent = understanding?.intent;
+  const source: ChatMessage['source'] = understanding ? 'local-model' : 'rules';
+  // Business-only assistant: trained model only, no API keys, no cloud.
+  // Non-business or unclear commands are refused politely instead of guessed.
+  const outOfScope =
+    !understanding || understanding.intent === 'out_of_scope' || understanding.confidence < 0.6;
+  const answer = outOfScope
+    ? 'Main sirf business commands chala sakta hoon — sale, stock, rate, udhaar, kharcha, report aur backup. Masalan: "aaj ki sale batao" ya "kam stock dikhao".'
+    : local.answer;
   const localEntry: ChatMessage = {
     q: question.trim(),
-    a: local.answer,
-    action: local.action,
-    label: local.label,
-    val: local.val,
+    a: answer,
+    action: outOfScope ? '' : local.action,
+    label: outOfScope ? '' : local.label,
+    val: outOfScope ? '' : local.val,
     method,
     intent,
     confidence: understanding?.confidence,
