@@ -159,6 +159,7 @@ export function SettingsPage() {
     settingsApi
       .get()
       .then((s) => {
+        if (!s || typeof s.tax_rate !== 'string') throw new Error('settings unavailable');
         setLive(true);
         setForm((prev) => ({
           ...prev,
