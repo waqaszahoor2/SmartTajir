@@ -38,6 +38,14 @@ import {
   saveToDefaultFolder,
 } from '../services/vault';
 import {
+  downloadLatestBackupFromDrive,
+  getClientId,
+  getGoogleUser,
+  setClientId,
+  signInWithGoogle,
+  uploadBackupToDrive,
+} from '../services/google';
+import {
   readVoiceSettings,
   speakAnswer,
   writeVoiceSettings,
@@ -114,6 +122,47 @@ export function SettingsPage() {
   const [backupPassword, setBackupPassword] = useState('');
   const [backupStatus, setBackupStatus] = useState('');
   const [backupFiles, setBackupFiles] = useState<string[]>([]);
+  const [googleClientId, setGoogleClientId] = useState(() => getClientId());
+  const [googleUser, setGoogleUser] = useState(() => getGoogleUser());
+
+  const googleSignIn = async () => {
+    try {
+      setClientId(googleClientId);
+      const user = await signInWithGoogle();
+      setGoogleUser(user);
+      setBackupStatus(
+        `Google sign-in ho gaya: ${user.email}. Naye user ki shop khaali se shuru hoti hai — sirf aap ka data update hoga.`,
+      );
+    } catch (err) {
+      setBackupStatus(err instanceof Error ? err.message : 'Google sign-in fail ho gaya');
+    }
+  };
+
+  const driveUpload = async () => {
+    if (backupPassword.length < 8) {
+      setBackupStatus('Pehle backup password likhein (kam se kam 8 characters).');
+      return;
+    }
+    try {
+      setClientId(googleClientId);
+      const blob = await encryptSnapshot(shopSnapshot(), backupPassword);
+      const name = await uploadBackupToDrive(blob, backupFileName());
+      setBackupStatus(`Encrypted backup Google Drive par chala gaya: ${name}`);
+    } catch (err) {
+      setBackupStatus(err instanceof Error ? err.message : 'Drive upload fail ho gaya');
+    }
+  };
+
+  const driveRestore = async () => {
+    try {
+      setClientId(googleClientId);
+      const { name, blob } = await downloadLatestBackupFromDrive();
+      setBackupStatus(`Drive se backup mila: ${name} — restore ho raha hai…`);
+      await restoreFrom(blob);
+    } catch (err) {
+      setBackupStatus(err instanceof Error ? err.message : 'Drive restore fail ho gaya');
+    }
+  };
 
   const shopSnapshot = () => ({
     products: shop.products, contacts: shop.contacts, sales: shop.sales,
@@ -801,6 +850,31 @@ export function SettingsPage() {
                     </p>
                   ))}
                 </div>
+              ) : null}
+              <label className="field" style={{ gridColumn: '1 / -1' }}>
+                <span>Google Client ID (developer ek dafa Google Cloud se banata hai)</span>
+                <input
+                  type="text"
+                  value={googleClientId}
+                  onChange={(e) => setGoogleClientId(e.target.value)}
+                  placeholder="xxxx.apps.googleusercontent.com"
+                />
+              </label>
+              <div style={{ gridColumn: '1 / -1', display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                <button type="button" className="btn small primary" onClick={() => void googleSignIn()}>
+                  Sign in with Google
+                </button>
+                <button type="button" className="btn small" onClick={() => void driveUpload()}>
+                  Backup Google Drive par bhejo (koi bhi Gmail)
+                </button>
+                <button type="button" className="btn small" onClick={() => void driveRestore()}>
+                  Drive se latest backup restore karo
+                </button>
+              </div>
+              {googleUser ? (
+                <p className="note" style={{ gridColumn: '1 / -1' }}>
+                  Signed in: {googleUser.name} ({googleUser.email})
+                </p>
               ) : null}
               {backupStatus ? (
                 <p className="note" style={{ gridColumn: '1 / -1' }} role="status">
