@@ -27,28 +27,19 @@ import { useShop } from '../hooks/useShop';
 import { useToast } from '../hooks/useToast';
 import { ApiError, settingsApi } from '../services/api';
 import {
-  AI_PROVIDERS,
-  maskKey,
-  readAiKeys,
-  testProvider,
-  writeAiKeys,
-} from '../services/assistant/aiKeys';
-import type { AiProviderId } from '../services/assistant/aiKeys';
-import {
   readVoiceSettings,
   speakAnswer,
   writeVoiceSettings,
 } from '../services/assistant/tts';
-import type { VoiceMode } from '../services/assistant/tts';
 import type { StaffRole } from '../types';
 import { num } from '../utils/format';
 import { Avatar, Chip } from '../components/DataTable';
 import { Icon } from '../components/Icon';
 import { Modal } from '../components/Modal';
 
-type SettingsTab = 'Profile' | 'Store' | 'Tax & currency' | 'Staff & roles' | 'AI Keys';
+type SettingsTab = 'Profile' | 'Store' | 'Tax & currency' | 'Staff & roles' | 'Voice';
 
-const TABS: SettingsTab[] = ['Profile', 'Store', 'Tax & currency', 'Staff & roles', 'AI Keys'];
+const TABS: SettingsTab[] = ['Profile', 'Store', 'Tax & currency', 'Staff & roles', 'Voice'];
 const PERMISSIONS = ['Process sales', 'Adjust inventory', 'Manage purchases', 'View reports', 'Manage staff'];
 const TAX_RATES = ['0%', '5%', '10%', '15%', '17%'] as const;
 
@@ -108,48 +99,8 @@ export function SettingsPage() {
   const [staffError, setStaffError] = useState('');
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
-  const [aiKeys, setAiKeys] = useState(() => readAiKeys());
-  const [aiKeyDraft, setAiKeyDraft] = useState<Record<string, string>>({});
-  const [aiTest, setAiTest] = useState<Record<string, string>>({});
   const [voice, setVoice] = useState(() => readVoiceSettings());
 
-  const saveAiKey = (id: AiProviderId) => {
-    const draft = (aiKeyDraft[id] ?? '').trim();
-    if (!draft) return;
-    const next = { ...aiKeys, [id]: { ...aiKeys[id], key: draft } };
-    setAiKeys(next);
-    writeAiKeys(next);
-    setAiKeyDraft({ ...aiKeyDraft, [id]: '' });
-    notify('API key saved on this device');
-  };
-
-  const removeAiKey = (id: AiProviderId) => {
-    const next = { ...aiKeys, [id]: { ...aiKeys[id], key: '' } };
-    setAiKeys(next);
-    writeAiKeys(next);
-    notify('API key removed');
-  };
-
-  const toggleAiProvider = (id: AiProviderId, enabled: boolean) => {
-    const next = { ...aiKeys, [id]: { ...aiKeys[id], enabled } };
-    setAiKeys(next);
-    writeAiKeys(next);
-  };
-
-  const runAiTest = async (id: AiProviderId) => {
-    setAiTest({ ...aiTest, [id]: 'Testing…' });
-    try {
-      const result = await testProvider(id);
-      setAiKeys(readAiKeys());
-      setAiTest({ ...aiTest, [id]: `Connected — ${result}` });
-    } catch (err) {
-      setAiKeys(readAiKeys());
-      setAiTest({
-        ...aiTest,
-        [id]: err instanceof Error ? `Failed: ${err.message}` : 'Failed',
-      });
-    }
-  };
   const loadedRef = useRef(false);
 
   // Load the real store settings when the backend is reachable.
@@ -559,8 +510,8 @@ export function SettingsPage() {
                 />
               </label>
               <p className="note" style={{ gridColumn: '1 / -1' }}>
-                Tax applies after discounts. Currency changes the display only. The backend stores tax as one of
-                0%, 5%, 10%, 15% or 17% — other values are saved locally and the nearest stored rate is used.
+                Assistant sirf trained local model par chalta hai — koi API key nahi, koi cloud nahi.
+                Sirf business commands run hoti hain: sale, stock, rate, udhaar, kharcha, report, backup.
               </p>
             </div>
           ) : null}
@@ -660,7 +611,7 @@ export function SettingsPage() {
             </div>
           ) : null}
 
-          {tab === 'AI Keys' ? (
+          {tab === 'Voice' ? (
             <div className="form-grid">
               <p className="note" style={{ gridColumn: '1 / -1' }}>
                 Free cloud fallback for the assistant. The local model works offline first; cloud is
@@ -675,8 +626,8 @@ export function SettingsPage() {
                   <b>Voice replies</b> — assistant answers by voice, online and offline
                   <br />
                   <small>
-                    Online: Gemini AI voice (Groq voice for English). Offline: device voice, no
-                    internet needed. Urdu answers use an Urdu voice when the device has one.
+                    Device voice se jawab bolta hai — internet aur API key bilkul nahi chahiye.
+                    Urdu jawab ke liye phone ki Urdu voice use hogi agar installed hai.
                   </small>
                   <span style={{ display: 'flex', gap: 12, marginTop: 10, flexWrap: 'wrap', alignItems: 'center' }}>
                     <label style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
@@ -692,22 +643,6 @@ export function SettingsPage() {
                       />
                       Speak answers
                     </label>
-                    <span className="select">
-                      <select
-                        value={voice.mode}
-                        aria-label="Voice mode"
-                        onChange={(e) => {
-                          const next = { ...voice, mode: e.target.value as VoiceMode };
-                          setVoice(next);
-                          writeVoiceSettings(next);
-                        }}
-                      >
-                        <option value="auto">Auto (online, then offline)</option>
-                        <option value="online">Online voice only</option>
-                        <option value="offline">Offline device voice only</option>
-                      </select>
-                      <Icon name="ChevronDown" size={15} />
-                    </span>
                     <label style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
                       Speed
                       <input
@@ -737,76 +672,6 @@ export function SettingsPage() {
                   </span>
                 </span>
               </div>
-              {AI_PROVIDERS.map((provider) => {
-                const st = aiKeys[provider.id];
-                return (
-                  <div
-                    key={provider.id}
-                    className="warehouse-note"
-                    style={{ gridColumn: '1 / -1', alignItems: 'flex-start' }}
-                  >
-                    <Chip icon="Sparkles" color="violet" size={19} />
-                    <span style={{ flex: 1 }}>
-                      <b>{provider.name}</b> — {provider.role}
-                      <br />
-                      <small>
-                        Model: {st.model} · Key: {maskKey(st.key)} · Today: {st.usageCount}/
-                        {provider.dailyCap} calls
-                      </small>
-                      <span style={{ display: 'flex', gap: 8, marginTop: 10, flexWrap: 'wrap' }}>
-                        <input
-                          type="password"
-                          autoComplete="off"
-                          placeholder={`Paste ${provider.name} API key (${provider.keyHint})`}
-                          value={aiKeyDraft[provider.id] ?? ''}
-                          onChange={(e) =>
-                            setAiKeyDraft({ ...aiKeyDraft, [provider.id]: e.target.value })
-                          }
-                          style={{ flex: '1 1 260px' }}
-                        />
-                        <button
-                          type="button"
-                          className="btn small primary"
-                          onClick={() => saveAiKey(provider.id)}
-                        >
-                          Save key
-                        </button>
-                        <button
-                          type="button"
-                          className="btn small"
-                          disabled={!st.key}
-                          onClick={() => void runAiTest(provider.id)}
-                        >
-                          Test connection
-                        </button>
-                        {st.key ? (
-                          <button
-                            type="button"
-                            className="btn small danger"
-                            onClick={() => removeAiKey(provider.id)}
-                          >
-                            Remove
-                          </button>
-                        ) : null}
-                        <label style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-                          <input
-                            type="checkbox"
-                            role="switch"
-                            checked={st.enabled}
-                            onChange={(e) => toggleAiProvider(provider.id, e.target.checked)}
-                          />
-                          Enabled
-                        </label>
-                      </span>
-                      {aiTest[provider.id] ? (
-                        <small style={{ display: 'block', marginTop: 8 }}>
-                          {aiTest[provider.id]}
-                        </small>
-                      ) : null}
-                    </span>
-                  </div>
-                );
-              })}
             </div>
           ) : null}
 
