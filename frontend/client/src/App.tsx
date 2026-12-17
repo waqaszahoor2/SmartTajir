@@ -1,185 +1,92 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react'
-import {
-  apiRequest,
-  ApiError,
-  errorMessage,
-  type AuthUser,
-} from './api'
-import { PageContent, type PageName } from './pages'
-import './App.css'
+// App — HashRouter with routes for all 11 pages, matching the HTML's
+// `pages` map (route keys: dashboard, pos, sales, inventory, products,
+// purchases, analytics, contacts, assistant, settings, welcome).
+//
+// The HTML used hash routes (#dashboard, #pos, ...). React Router's
+// HashRouter produces #/dashboard-style URLs; the route KEYS are preserved.
+// /login is NOT a separate route in this HTML — auth is a modal over the
+// welcome page (see components/AuthModal.tsx, rendered here at App level so
+// it can overlay any page).
+//
+// Routing rules (v2.1):
+//  - "/" redirects to /dashboard when signed in (or in demo preview) and
+//    to /welcome when not signed in. New / unauthenticated users land on
+//    the Welcome landing page.
+//  - Every app route requires a real signed-in session OR the demo preview
+//    (entered from the Welcome page only). Unauthenticated visits redirect
+//    to /welcome.
+//  - The InactivityGuard signs the user out after 2 hours without
+//    activity and returns them to /welcome with a notice.
+//
+// Page components are imported from src/pages/ and are created by the page
+// workers. The build/typecheck will fail on the missing page modules until
+// they exist — that is expected; see README.md.
 
-const navigation: { name: PageName; label: string; group: string }[] = [
-  { name: 'dashboard', label: 'Dashboard', group: 'Overview' },
-  { name: 'products', label: 'Products', group: 'Catalog' },
-  { name: 'categories', label: 'Categories', group: 'Catalog' },
-  { name: 'inventory', label: 'Inventory', group: 'Catalog' },
-  { name: 'pos', label: 'Point of sale', group: 'Sales' },
-  { name: 'sales', label: 'Sales history', group: 'Sales' },
-  { name: 'customers', label: 'Customers', group: 'Sales' },
-  { name: 'expenses', label: 'Expenses', group: 'Finance' },
-  { name: 'reports', label: 'Reports', group: 'Finance' },
-  { name: 'employees', label: 'Employees', group: 'Admin' },
-  { name: 'settings', label: 'Settings', group: 'Admin' },
-  { name: 'backups', label: 'Backups', group: 'Admin' },
-]
+import { HashRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { AuthProvider, InactivityGuard, useAuth } from './hooks/useAuth';
+import { ShopProvider } from './hooks/useShop';
+import { ToastProvider } from './hooks/useToast';
+import { MainLayout } from './layouts/MainLayout';
+import { AuthModal } from './components/AuthModal';
+import { Toast } from './components/Toast';
+import { WelcomePage } from './pages/WelcomePage';
+import { DashboardPage } from './pages/DashboardPage';
+import { PosPage } from './pages/PosPage';
+import { SalesPage } from './pages/SalesPage';
+import { InventoryPage } from './pages/InventoryPage';
+import { ProductsPage } from './pages/ProductsPage';
+import { PurchasesPage } from './pages/PurchasesPage';
+import { AnalyticsPage } from './pages/AnalyticsPage';
+import { ContactsPage } from './pages/ContactsPage';
+import { AssistantPage } from './pages/AssistantPage';
+import { SettingsPage } from './pages/SettingsPage';
 
-function LoginPage({
-  onAuthenticated,
-  onError,
-  initialError,
-}: {
-  onAuthenticated: (user: AuthUser) => void
-  onError: (message: string) => void
-  initialError: string
-}) {
-  const [mode, setMode] = useState<'login' | 'setup'>('login')
-  const [username, setUsername] = useState('')
-  const [password, setPassword] = useState('')
-  const [submitting, setSubmitting] = useState(false)
-  const [message, setMessage] = useState('')
-
-  async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    setMessage('')
-    setSubmitting(true)
-    try {
-      await apiRequest(mode === 'login' ? '/auth/login' : '/auth/setup-owner', {
-        method: 'POST',
-        body: { username, password },
-        csrf: false,
-      })
-      const user = await apiRequest<AuthUser>('/auth/me')
-      onAuthenticated(user)
-    } catch (error) {
-      const text = errorMessage(error)
-      setMessage(text)
-      onError(text)
-    } finally {
-      setSubmitting(false)
-    }
-  }
-
-  return (
-    <main className="auth-page">
-      <section className="auth-card">
-        <div className="brand-mark" aria-hidden="true">ST</div>
-        <p className="eyebrow">SMART TAJIR</p>
-        <h1>{mode === 'login' ? 'Welcome back' : 'Set up your store'}</h1>
-        <p className="muted">{mode === 'login' ? 'Sign in to manage your business.' : 'Create the first owner account to get started.'}</p>
-        <form onSubmit={submit} className="auth-form">
-          <label>Username<input autoComplete="username" required minLength={3} maxLength={80} value={username} onChange={(event) => setUsername(event.target.value)} /></label>
-          <label>Password<input autoComplete={mode === 'login' ? 'current-password' : 'new-password'} type="password" required minLength={mode === 'login' ? 1 : 12} maxLength={128} value={password} onChange={(event) => setPassword(event.target.value)} /></label>
-          {(message || initialError) && <p className="inline-error" role="alert">{message || initialError}</p>}
-          <button className="button primary full-width" type="submit" disabled={submitting}>{submitting ? 'Please wait…' : mode === 'login' ? 'Sign in' : 'Create owner account'}</button>
-        </form>
-        <button className="text-button auth-switch" type="button" onClick={() => { setMessage(''); setMode(mode === 'login' ? 'setup' : 'login') }}>
-          {mode === 'login' ? 'First time? Set up the owner account' : 'Already set up? Sign in'}
-        </button>
-        <p className="auth-footnote">All business records are read from and saved to the SMART TAJIR API.</p>
-      </section>
-    </main>
-  )
+function withLayout(element: React.ReactNode) {
+  return <MainLayout>{element}</MainLayout>;
 }
 
-function App() {
-  const [user, setUser] = useState<AuthUser | null>(null)
-  const [authReady, setAuthReady] = useState(false)
-  const [page, setPage] = useState<PageName>('dashboard')
-  const [error, setError] = useState('')
-  const [notice, setNotice] = useState('')
-  const [mobileNavOpen, setMobileNavOpen] = useState(false)
-
-  const reportError = useCallback((reason: unknown) => {
-    setNotice('')
-    setError(errorMessage(reason))
-  }, [])
-  const reportNotice = useCallback((message: string) => {
-    setError('')
-    setNotice(message)
-  }, [])
-
-  useEffect(() => {
-    let active = true
-    apiRequest<AuthUser>('/auth/me')
-      .then((authenticatedUser) => {
-        if (active) setUser(authenticatedUser)
-      })
-      .catch((reason: unknown) => {
-        if (!active) return
-        if (!(reason instanceof ApiError && reason.status === 401)) {
-          setError(errorMessage(reason))
-        }
-      })
-      .finally(() => {
-        if (active) setAuthReady(true)
-      })
-    return () => { active = false }
-  }, [])
-
-  async function logout() {
-    try {
-      await apiRequest<{ ok: boolean }>('/auth/logout', { method: 'POST' })
-      setUser(null)
-      setPage('dashboard')
-      setError('')
-      setNotice('')
-    } catch (reason) { reportError(reason) }
-  }
-
-  if (!authReady) {
-    return <main className="auth-page"><p role="status" className="muted">Connecting to SMART TAJIR…</p></main>
-  }
-  if (!user) {
-    return <LoginPage onAuthenticated={(authenticatedUser) => { setUser(authenticatedUser); setError('') }} onError={setError} initialError={error} />
-  }
-
-  const canSeePage = (name: PageName) => {
-    if (name === 'settings' || name === 'backups') return user.roles.includes('Owner')
-    if (name === 'employees') return user.roles.some((role) => role === 'Owner' || role === 'Manager')
-    if (name === 'expenses') return user.roles.some((role) => ['Owner', 'Manager', 'Accountant'].includes(role))
-    if (name === 'reports') return user.roles.some((role) => ['Owner', 'Manager', 'Accountant'].includes(role))
-    if (name === 'pos') return user.roles.some((role) => ['Owner', 'Manager', 'Employee'].includes(role))
-    return true
-  }
-  const visibleNavigation = navigation.filter((item) => canSeePage(item.name))
-  const groups = [...new Set(visibleNavigation.map((item) => item.group))]
-  return (
-    <div className={`app-shell${mobileNavOpen ? ' nav-open' : ''}`}>
-      <button className="nav-backdrop" type="button" aria-label="Close navigation" onClick={() => setMobileNavOpen(false)} />
-      <aside className="sidebar">
-        <div className="brand-lockup"><span className="brand-mark" aria-hidden="true">ST</span><span><b>SMART</b><b>TAJIR</b></span></div>
-        <nav aria-label="Main navigation">
-          {groups.map((group) => (
-            <div className="nav-group" key={group}>
-              <p>{group}</p>
-              {visibleNavigation.filter((item) => item.group === group).map((item) => (
-                <button key={item.name} type="button" className={page === item.name ? 'nav-item active' : 'nav-item'} onClick={() => { setPage(item.name); setError(''); setNotice(''); setMobileNavOpen(false) }}>
-                  {item.label}
-                </button>
-              ))}
-            </div>
-          ))}
-        </nav>
-        <div className="sidebar-footer">
-          <span className="user-initial">{user.username.slice(0, 1).toUpperCase()}</span>
-          <span className="user-info"><b>{user.username}</b><small>{user.roles.join(', ')}</small></span>
-          <button className="logout-button" type="button" onClick={() => void logout()}>Sign out</button>
-        </div>
-      </aside>
-      <main className="workspace">
-        <header className="topbar">
-          <button className="menu-toggle" type="button" aria-label="Open navigation" onClick={() => setMobileNavOpen(true)}>☰</button>
-          <div><p className="eyebrow">STORE MANAGEMENT</p><p className="topbar-title">{navigation.find((item) => item.name === page)?.label}</p></div>
-          <span className="topbar-user">{user.username}</span>
-        </header>
-        <div className="page-content">
-          {error && <div className="notice error" role="alert"><span>{error}</span><button type="button" aria-label="Dismiss error" onClick={() => setError('')}>×</button></div>}
-          {notice && <div className="notice success" role="status"><span>{notice}</span><button type="button" aria-label="Dismiss message" onClick={() => setNotice('')}>×</button></div>}
-          <PageContent page={page} user={user} onError={reportError} onNotice={reportNotice} />
-        </div>
-      </main>
-    </div>
-  )
+/** App routes need a real session, or the demo preview from /welcome. */
+function RequireAuth({ children }: { children: React.ReactNode }) {
+  const { user, demoPreview, loading } = useAuth();
+  if (loading) return null; // session restore in flight — don't flash /welcome
+  if (user || demoPreview) return <>{children}</>;
+  return <Navigate to="/welcome" replace />;
 }
 
-export default App
+/** "/" goes to the dashboard when signed in, otherwise the landing page. */
+function RootRedirect() {
+  const { user, demoPreview, loading } = useAuth();
+  if (loading) return null;
+  return <Navigate to={user || demoPreview ? '/dashboard' : '/welcome'} replace />;
+}
+
+export default function App() {
+  return (
+    <ToastProvider>
+      <AuthProvider>
+        <ShopProvider>
+          <HashRouter>
+            <Routes>
+              <Route path="/" element={<RootRedirect />} />
+              <Route path="/welcome" element={<WelcomePage />} />
+              <Route path="/dashboard" element={<RequireAuth>{withLayout(<DashboardPage />)}</RequireAuth>} />
+              <Route path="/pos" element={<RequireAuth>{withLayout(<PosPage />)}</RequireAuth>} />
+              <Route path="/sales" element={<RequireAuth>{withLayout(<SalesPage />)}</RequireAuth>} />
+              <Route path="/inventory" element={<RequireAuth>{withLayout(<InventoryPage />)}</RequireAuth>} />
+              <Route path="/products" element={<RequireAuth>{withLayout(<ProductsPage />)}</RequireAuth>} />
+              <Route path="/purchases" element={<RequireAuth>{withLayout(<PurchasesPage />)}</RequireAuth>} />
+              <Route path="/analytics" element={<RequireAuth>{withLayout(<AnalyticsPage />)}</RequireAuth>} />
+              <Route path="/contacts" element={<RequireAuth>{withLayout(<ContactsPage />)}</RequireAuth>} />
+              <Route path="/assistant" element={<RequireAuth>{withLayout(<AssistantPage />)}</RequireAuth>} />
+              <Route path="/settings" element={<RequireAuth>{withLayout(<SettingsPage />)}</RequireAuth>} />
+              <Route path="*" element={<Navigate to="/" replace />} />
+            </Routes>
+            <InactivityGuard />
+            <AuthModal />
+            <Toast />
+          </HashRouter>
+        </ShopProvider>
+      </AuthProvider>
+    </ToastProvider>
+  );
+}
