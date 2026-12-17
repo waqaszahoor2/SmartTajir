@@ -116,6 +116,67 @@ T = {
   ("ur","مدد کرو"),("ur","تم کیا کر سکتے ہو")],
 }
 
+# --- Business keyword bank (minimum 100) + out-of-scope refusal training ---
+# The assistant must ONLY run business commands. Non-business requests are
+# trained as out_of_scope so the app can refuse them politely, offline,
+# with no API key or cloud model involved.
+BUSINESS_KEYWORDS = [
+ "sale","bikri","revenue","aamdani","income","profit","munafa","faida","loss","nuqsan",
+ "stock","inventory","godam","reserve","price","rate","qeemat","bhao","discount","offer",
+ "bill","invoice","receipt","parchi","cash","naqad","card","payment","adaigi","balance",
+ "udhar","udhaar","credit","khata","baqaya","baki","customer","grahak","supplier","vendor",
+ "purchase","kharidari","order","mangwao","delivery","expense","kharcha","kharchay","rent","kiraya",
+ "salary","tankhwah","bijli","bill payment","report","hisab","hisaab","ledger","account",
+ "product","saman","item","cheez","quantity","miqdar","kilo","packet","bori","darjan",
+ "liter","piece","dozen","wholesale","retail","mandi","market","backup","restore","data",
+ "dashboard","summary","total","kul","aaj","kal","hafta","mahina","today","yesterday",
+ "week","month","low stock","kam stock","khatam","expiry","expired","return","wapsi",
+ "refund","exchange","tabdeeli","tax","gst","commission","margin","cost","lagat",
+ "سیل","بکری","منافع","اسٹاک","ریٹ","قیمت","بھاؤ","ادھار","کھاتہ","بقایا",
+ "خرچہ","رپورٹ","حساب","گودام","منڈی","بیک اپ","گاہک","سپلائر","آرڈر","بل",
+]
+assert len(BUSINESS_KEYWORDS) >= 100, len(BUSINESS_KEYWORDS)
+
+T["out_of_scope"] = [
+ ("en","what is the weather today"),("en","tell me a joke"),("en","play a song"),
+ ("en","latest news"),("en","cricket score"),("en","who won the match"),
+ ("en","write a poem"),("en","tell me a story"),("en","what time is it in london"),
+ ("en","translate this sentence"),("en","who is the prime minister"),
+ ("en","open youtube"),("en","play a movie"),("en","sing a song for me"),
+ ("roman","aaj mausam kaisa hai"),("roman","koi joke sunao"),("roman","gana chalao"),
+ ("roman","taaza khabrain batao"),("roman","cricket ka score batao"),
+ ("roman","kahani sunao"),("roman","shayari sunao"),("roman","film lagao"),
+ ("roman","youtube kholo"),("roman","match kon jeeta"),("roman","barish hogi kya"),
+ ("ur","آج موسم کیسا ہے"),("ur","کوئی لطیفہ سناؤ"),("ur","گانا چلاؤ"),
+ ("ur","تازہ خبریں بتاؤ"),("ur","کہانی سناؤ"),("ur","کرکٹ کا اسکور بتاؤ"),
+]
+# Extra business phrasings built on the keyword bank
+T["sales_today"] += [("roman","aaj ki aamdani batao"),("roman","aj ka revenue kitna hai"),
+ ("en","today revenue"),("roman","aaj kul sale kitni hui"),("ur","آج کی آمدنی بتاؤ")]
+T["profit"] += [("roman","faida kitna hua"),("roman","nuqsan to nahi hua"),("en","net profit"),
+ ("roman","margin kitna hai"),("ur","فائدہ کتنا ہوا")]
+T["product_price"] += [("roman","{p} ka wholesale rate"),("roman","{p} par discount kitna hai"),
+ ("en","retail price of {p}"),("roman","{p} kis bhao mil raha hai")]
+T["product_stock"] += [("roman","godam mein {p} kitna hai"),("roman","reserve mein {p} batao"),
+ ("en","inventory of {p}"),("roman","{p} ki miqdar batao")]
+T["low_stock"] += [("roman","expiry wali cheezain dikhao"),("en","expiring items"),
+ ("roman","stock khatam honay wala hai kya")]
+T["create_sale"] += [("roman","parchi bana do {q} {u} {p}"),("en","make invoice for {p}"),
+ ("roman","cash bill karo {p}"),("roman","{p} return kar do"),("en","refund {p}")]
+T["credit_check"] += [("roman","khata kitna chal raha hai"),("en","receivables total"),
+ ("roman","baqaya total batao"),("ur","کھاتہ کتنا ہے")]
+T["customer_balance"] += [("roman","{c} ka khata dikhao"),("en","ledger of {c}"),
+ ("roman","{c} ne payment ki hai kya")]
+T["add_expense"] += [("roman","kiraya {a} likho"),("roman","bijli ka bill {a} add karo"),
+ ("roman","tankhwah {a} expense dalo"),("en","add rent expense {a}")]
+T["expense_report"] += [("roman","kul kharcha batao"),("en","total expenses"),
+ ("roman","salary aur kiraya kitna gaya")]
+T["generate_report"] += [("roman","hisab kitab ki report"),("en","profit and loss report"),
+ ("roman","dashboard summary dikhao"),("roman","kul hisaab batao")]
+T["purchase_order"] += [("roman","wholesale se {p} mangwao"),("en","reorder {p}"),
+ ("roman","{p} ki delivery kab ayegi")]
+T["market_rate"] += [("roman","mandi mein {p} ka bhao"),("en","wholesale market rate {p}")]
+
 def fill(tpl):
     slots = {}
     vals = {"p": random.choice(PRODUCTS), "c": random.choice(CUSTOMERS),
