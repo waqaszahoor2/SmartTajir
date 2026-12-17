@@ -1,0 +1,16 @@
+/* SMART TAJIR design tokens — ported verbatim from the dark-theme HTML
+   (index.html <style id="tajir-theme"> :root, lines ~31-32).
+   Dark theme: base #070b17, panel #10182c, cyan #27def9 accent.
+   This is NOT the v18 forest-green light theme. */
+:root{color-scheme:dark;--base:#070b17;--bg:#0e1528;--panel:#10182c;--fg:#f3f6ff;--muted:#9daac4;--soft:#8292b1;--line:rgba(176,198,255,.13);--line2:rgba(176,198,255,.085);--cyan:#27def9;--violet:#9c78ff;--gold:#ffb74e;--mint:#2cdeab;--pink:#ee75b3;--red:#ff7289;--side:230px;--pad:29px;--gap:18px;--radius:17px;--bar:70px;font-family:Tajir,Inter,Arial,sans-serif;font-synthesis:none;-webkit-font-smoothing:antialiased;font-size:16px}
+
+/* Chart hues (JS `hues` in the HTML, line 1178) — distinct from the CSS vars. */
+:root {
+  --hue-cyan: #24dcfc;
+  --hue-violet: #9771ff;
+  --hue-mint: #28e4aa;
+  --hue-gold: #ffb54c;
+  --hue-pink: #f473ba;
+  --hue-red: #ff7086;
+  --hue-blue: #5595ff;
+}
