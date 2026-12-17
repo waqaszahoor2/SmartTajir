@@ -1,0 +1,203 @@
+{
+  "dataset_examples": 5897,
+  "intents": [
+    "add_credit",
+    "add_expense",
+    "backup_now",
+    "backup_status",
+    "create_sale",
+    "credit_check",
+    "customer_balance",
+    "expense_report",
+    "generate_report",
+    "greeting",
+    "help",
+    "low_stock",
+    "market_rate",
+    "product_price",
+    "product_stock",
+    "profit",
+    "purchase_order",
+    "sales_period",
+    "sales_today",
+    "supplier_list"
+  ],
+  "vocab_features": 15805,
+  "held_out_examples": 885,
+  "held_out_accuracy_synthetic": 0.9842,
+  "unseen_phrasings": 24,
+  "unseen_correct": 23,
+  "unseen_accuracy": 0.9583,
+  "model_json_bytes": 684028,
+  "model_gz_bytes": 135428,
+  "unseen_results": [
+    {
+      "text": "aj kitni bikri ho gayi hai",
+      "expected": "sales_today",
+      "predicted": "sales_today",
+      "confidence": 1.0,
+      "ok": true
+    },
+    {
+      "text": "bhai aaj ka total sale bata do",
+      "expected": "sales_today",
+      "predicted": "sales_today",
+      "confidence": 1.0,
+      "ok": true
+    },
+    {
+      "text": "pichlay mahinay ki sales dikha do",
+      "expected": "sales_period",
+      "predicted": "sales_period",
+      "confidence": 1.0,
+      "ok": true
+    },
+    {
+      "text": "is month profit kitna bana",
+      "expected": "profit",
+      "predicted": "profit",
+      "confidence": 1.0,
+      "ok": true
+    },
+    {
+      "text": "cheeni kis rate par mil rahi hai",
+      "expected": "product_price",
+      "predicted": "product_price",
+      "confidence": 1.0,
+      "ok": true
+    },
+    {
+      "text": "aata kitna para hai godam mein",
+      "expected": "product_stock",
+      "predicted": "product_stock",
+      "confidence": 1.0,
+      "ok": true
+    },
+    {
+      "text": "khatam honay wali cheezain batao",
+      "expected": "low_stock",
+      "predicted": "low_stock",
+      "confidence": 1.0,
+      "ok": true
+    },
+    {
+      "text": "do kilo ghee bill kar do",
+      "expected": "create_sale",
+      "predicted": "create_sale",
+      "confidence": 1.0,
+      "ok": true
+    },
+    {
+      "text": "total kitna udhar chal raha hai",
+      "expected": "credit_check",
+      "predicted": "credit_check",
+      "confidence": 1.0,
+      "ok": true
+    },
+    {
+      "text": "Bilal ko paanch kilo chawal udhar de do",
+      "expected": "add_credit",
+      "predicted": "add_credit",
+      "confidence": 1.0,
+      "ok": true
+    },
+    {
+      "text": "Usman ke paisay kitnay reh gaye",
+      "expected": "customer_balance",
+      "predicted": "customer_balance",
+      "confidence": 1.0,
+      "ok": true
+    },
+    {
+      "text": "supplier se cheeni mangwani hai",
+      "expected": "purchase_order",
+      "predicted": "supplier_list",
+      "confidence": 1.0,
+      "ok": false
+    },
+    {
+      "text": "hamaray suppliers kon kon hain",
+      "expected": "supplier_list",
+      "predicted": "supplier_list",
+      "confidence": 1.0,
+      "ok": true
+    },
+    {
+      "text": "bijli ka bill 5000 kharchay mein likho",
+      "expected": "add_expense",
+      "predicted": "add_expense",
+      "confidence": 1.0,
+      "ok": true
+    },
+    {
+      "text": "is haftay kharcha kitna hua",
+      "expected": "expense_report",
+      "predicted": "expense_report",
+      "confidence": 1.0,
+      "ok": true
+    },
+    {
+      "text": "mahinay ki report tayar kar do",
+      "expected": "generate_report",
+      "predicted": "generate_report",
+      "confidence": 1.0,
+      "ok": true
+    },
+    {
+      "text": "data ka backup le lo",
+      "expected": "backup_now",
+      "predicted": "backup_now",
+      "confidence": 1.0,
+      "ok": true
+    },
+    {
+      "text": "aakhri backup kab liya tha",
+      "expected": "backup_status",
+      "predicted": "backup_status",
+      "confidence": 1.0,
+      "ok": true
+    },
+    {
+      "text": "mandi mein chawal ka bhao kya hai",
+      "expected": "market_rate",
+      "predicted": "market_rate",
+      "confidence": 1.0,
+      "ok": true
+    },
+    {
+      "text": "salam bhai",
+      "expected": "greeting",
+      "predicted": "greeting",
+      "confidence": 1.0,
+      "ok": true
+    },
+    {
+      "text": "mujhe commands batao",
+      "expected": "help",
+      "predicted": "help",
+      "confidence": 1.0,
+      "ok": true
+    },
+    {
+      "text": "آج کی بکری کتنی ہے",
+      "expected": "sales_today",
+      "predicted": "sales_today",
+      "confidence": 1.0,
+      "ok": true
+    },
+    {
+      "text": "چینی کا بھاؤ بتاؤ",
+      "expected": "product_price",
+      "predicted": "product_price",
+      "confidence": 1.0,
+      "ok": true
+    },
+    {
+      "text": "کتنا ادھار باقی ہے",
+      "expected": "credit_check",
+      "predicted": "credit_check",
+      "confidence": 1.0,
+      "ok": true
+    }
+  ]
+}
