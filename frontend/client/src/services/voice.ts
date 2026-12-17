@@ -286,7 +286,7 @@ type ReplyLang = 'en' | 'roman' | 'urdu';
 const URDU_SCRIPT_RE = /[\u0600-\u06FF\u0750-\u077F\uFB50-\uFDFF\uFE70-\uFEFF]/;
 
 const ROMAN_URDU_MARKERS =
-  /\b(aaj|kal|batao|bataen|bataein|dikhao|dikhayen|dikhayein|kya|kitna|kitni|kitne|kam|khatam|munafa|faida|faiday|aamdani|bikri|udhar|baqaya|baki|grahak|grahakon|kharidari|nayi|naya|pichlay|pichle|pichla|haftay|hafte|hafta|mahina|maheena|gandum|chawal|chini|aata|atta|doodh|anday|anda|makhan|chai|sabun|tel|daal|mandi|saman|kul|kholo)\b/;
+  /\b(aaj|kal|batao|bataen|bataein|dikhao|dikhayen|dikhayein|kya|kitna|kitni|kitne|kam|khatam|munafa|faida|faiday|aamdani|bikri|udhar|baqaya|baki|grahak|grahakon|kharidari|nayi|naya|pichlay|pichle|pichla|haftay|hafte|hafta|mahina|maheena|gandum|chawal|chini|cheeni|aata|atta|doodh|anday|anda|makhan|chai|sabun|tel|daal|mandi|saman|kul|kholo)\b/;
 
 function detectLang(q: string): ReplyLang {
   if (URDU_SCRIPT_RE.test(q)) return 'urdu';
@@ -297,6 +297,8 @@ function detectLang(q: string): ReplyLang {
 /** Roman Urdu product names → exact demo product names (demo.ts). */
 const ROMAN_PRODUCT_ALIASES: Record<string, string> = {
   chini: 'White Sugar 1 kg',
+  cheeni: 'White Sugar 1 kg',
+  sugar: 'White Sugar 1 kg',
   chawal: 'Basmati Rice 5 kg',
   doodh: 'Milkpak Full Cream 1 L',
   chai: 'Tapal Danedar 190 g',

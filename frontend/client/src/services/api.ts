@@ -89,6 +89,12 @@ async function handleResponse<T>(res: Response): Promise<T> {
       errObj?.details ?? null,
     );
   }
+  if (payload === null) {
+    // A 200 with a non-JSON body means the API is not actually there
+    // (e.g. a static host rewriting /api/* to index.html). Treat it as
+    // backend-unreachable instead of handing callers a null they crash on.
+    throw new ApiError(0, 'NETWORK_ERROR', 'Backend unreachable. Check that the API server is running and VITE_API_BASE_URL is correct.');
+  }
   return payload as T;
 }
 
