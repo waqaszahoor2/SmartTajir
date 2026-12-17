@@ -27,6 +27,17 @@ import { useShop } from '../hooks/useShop';
 import { useToast } from '../hooks/useToast';
 import { ApiError, settingsApi } from '../services/api';
 import {
+  backupFileName,
+  decryptSnapshot,
+  downloadBlob,
+  encryptSnapshot,
+  folderPickerSupported,
+  listDefaultFolder,
+  readFromDefaultFolder,
+  saveToChosenFolder,
+  saveToDefaultFolder,
+} from '../services/vault';
+import {
   readVoiceSettings,
   speakAnswer,
   writeVoiceSettings,
@@ -37,9 +48,9 @@ import { Avatar, Chip } from '../components/DataTable';
 import { Icon } from '../components/Icon';
 import { Modal } from '../components/Modal';
 
-type SettingsTab = 'Profile' | 'Store' | 'Tax & currency' | 'Staff & roles' | 'Voice';
+type SettingsTab = 'Profile' | 'Store' | 'Tax & currency' | 'Staff & roles' | 'Voice' | 'Backup';
 
-const TABS: SettingsTab[] = ['Profile', 'Store', 'Tax & currency', 'Staff & roles', 'Voice'];
+const TABS: SettingsTab[] = ['Profile', 'Store', 'Tax & currency', 'Staff & roles', 'Voice', 'Backup'];
 const PERMISSIONS = ['Process sales', 'Adjust inventory', 'Manage purchases', 'View reports', 'Manage staff'];
 const TAX_RATES = ['0%', '5%', '10%', '15%', '17%'] as const;
 
@@ -100,6 +111,54 @@ export function SettingsPage() {
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
   const [voice, setVoice] = useState(() => readVoiceSettings());
+  const [backupPassword, setBackupPassword] = useState('');
+  const [backupStatus, setBackupStatus] = useState('');
+  const [backupFiles, setBackupFiles] = useState<string[]>([]);
+
+  const shopSnapshot = () => ({
+    products: shop.products, contacts: shop.contacts, sales: shop.sales,
+    orders: shop.orders, categories: shop.categories, store: shop.store,
+    staff: shop.staff, roles: shop.roles,
+  });
+
+  const makeBackup = async (where: 'default' | 'folder' | 'download') => {
+    if (backupPassword.length < 8) {
+      setBackupStatus('Backup password kam se kam 8 characters ka rakhein. Yeh password bhool gaye to backup kabhi nahi khulega.');
+      return;
+    }
+    try {
+      const blob = await encryptSnapshot(shopSnapshot(), backupPassword);
+      const name = backupFileName();
+      if (where === 'default') {
+        const saved = await saveToDefaultFolder(blob, name);
+        setBackupFiles(await listDefaultFolder());
+        setBackupStatus(`Encrypted backup default folder mein save ho gaya: ${saved}`);
+      } else if (where === 'folder') {
+        const saved = await saveToChosenFolder(blob, name);
+        setBackupStatus(`Encrypted backup aap ke folder mein save ho gaya: ${saved}`);
+      } else {
+        downloadBlob(blob, name);
+        setBackupStatus(`Encrypted backup download ho gaya: ${name} — isay Google Drive par upload kar dein.`);
+      }
+    } catch (err) {
+      setBackupStatus(err instanceof Error ? err.message : 'Backup nahi ban saka');
+    }
+  };
+
+  const restoreFrom = async (file: Blob) => {
+    if (!backupPassword) {
+      setBackupStatus('Pehle backup password likhein, phir restore karein.');
+      return;
+    }
+    try {
+      const data = (await decryptSnapshot(file, backupPassword)) as ReturnType<typeof shopSnapshot>;
+      shop.setShop(data);
+      setBackupStatus('Backup restore ho gaya — saara shop data wapas aa gaya hai.');
+      notify('Backup restored');
+    } catch (err) {
+      setBackupStatus(err instanceof Error ? err.message : 'Restore nahi ho saka');
+    }
+  };
 
   const loadedRef = useRef(false);
 
@@ -672,6 +731,82 @@ export function SettingsPage() {
                   </span>
                 </span>
               </div>
+            </div>
+          ) : null}
+
+          {tab === 'Backup' ? (
+            <div className="form-grid">
+              <p className="note" style={{ gridColumn: '1 / -1' }}>
+                Internet sirf do kaamon ke liye hai: Supabase se sign-in, aur Google Drive par
+                encrypted backup. Baaki saara shop data isi device par encrypted save hota hai
+                (AES-256). Backup file kisi tool se nahi khulti — sirf is app mein sahi backup
+                password se khulti hai. Device chori ho jaye to naye device par sign-in karke
+                Drive se backup download karein, password likhein, Restore dabayein — saari shop
+                files wapas mil jayengi. Password bhool gaye to backup koi nahi khol sakta.
+              </p>
+              <label className="field" style={{ gridColumn: '1 / -1' }}>
+                <span>Backup password (kam se kam 8 characters, kahin likh kar mehfooz rakhein)</span>
+                <input
+                  type="password"
+                  autoComplete="new-password"
+                  value={backupPassword}
+                  onChange={(e) => setBackupPassword(e.target.value)}
+                  placeholder="Backup password"
+                />
+              </label>
+              <div style={{ gridColumn: '1 / -1', display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                <button type="button" className="btn small primary" onClick={() => void makeBackup('default')}>
+                  Backup — default folder (SMART-TAJIR)
+                </button>
+                {folderPickerSupported() ? (
+                  <button type="button" className="btn small" onClick={() => void makeBackup('folder')}>
+                    Backup — mera folder choose karein
+                  </button>
+                ) : null}
+                <button type="button" className="btn small" onClick={() => void makeBackup('download')}>
+                  Backup download (Drive ke liye)
+                </button>
+                <button
+                  type="button"
+                  className="btn small"
+                  onClick={() => void listDefaultFolder().then(setBackupFiles)}
+                >
+                  Default folder ke backups dikhao
+                </button>
+                <label className="btn small" style={{ cursor: 'pointer' }}>
+                  Restore — backup file choose karein
+                  <input
+                    type="file"
+                    accept=".enc"
+                    style={{ display: 'none' }}
+                    onChange={(e) => {
+                      const f = e.target.files?.[0];
+                      if (f) void restoreFrom(f);
+                    }}
+                  />
+                </label>
+              </div>
+              {backupFiles.length ? (
+                <div style={{ gridColumn: '1 / -1' }}>
+                  {backupFiles.map((name) => (
+                    <p key={name} className="note">
+                      {name}{' '}
+                      <button
+                        type="button"
+                        className="textlink"
+                        onClick={() => void readFromDefaultFolder(name).then(restoreFrom)}
+                      >
+                        Restore
+                      </button>
+                    </p>
+                  ))}
+                </div>
+              ) : null}
+              {backupStatus ? (
+                <p className="note" style={{ gridColumn: '1 / -1' }} role="status">
+                  {backupStatus}
+                </p>
+              ) : null}
             </div>
           ) : null}
 
