@@ -285,7 +285,7 @@ type ReplyLang = 'en' | 'roman' | 'urdu';
 const URDU_SCRIPT_RE = /[\u0600-\u06FF\u0750-\u077F\uFB50-\uFDFF\uFE70-\uFEFF]/;
 
 const ROMAN_URDU_MARKERS =
-  /\b(aaj|kal|batao|bataen|bataein|dikhao|dikhayen|dikhayein|kya|kitna|kitni|kitne|kam|khatam|munafa|faida|faiday|aamdani|bikri|udhar|baqaya|baki|grahak|grahakon|kharidari|nayi|naya|pichlay|pichle|pichla|haftay|hafte|hafta|mahina|maheena|gandum|chawal|chini|cheeni|aata|atta|doodh|anday|anda|makhan|chai|sabun|tel|daal|mandi|saman|kul|kholo)\b/;
+  /\b(aaj|kal|batao|bataen|bataein|dikhao|dikhayen|dikhayein|kya|kitna|kitni|kitne|kam|khatam|munafa|faida|faiday|aamdani|bikri|udhar|baqaya|baki|grahak|grahakon|kharidari|nayi|naya|pichlay|pichle|pichla|haftay|hafte|hafta|mahina|maheena|gandum|chawal|chini|cheeni|khata|aata|atta|doodh|anday|anda|makhan|chai|sabun|tel|daal|mandi|saman|kul|kholo)\b/;
 
 function detectLang(q: string): ReplyLang {
   if (URDU_SCRIPT_RE.test(q)) return 'urdu';
@@ -501,7 +501,7 @@ interface LangKeywords {
 const ROMAN_KEYWORDS: LangKeywords = {
   lowStock: /\bkam\s*stock\b|\bstock\s*kam\b|\bkhatam\b|\bsaman\b|\bkon\s*se\b.*\bkam\b/,
   purchases: /\bkharidari\b|\bpurchase\b|\border\b|\bsupplier\b|\bvendor\b/,
-  unpaid: /\budhar\b|\bbaki\b|\bbaqaya\b|\bbill\b|\bunpaid\b/,
+  unpaid: /\budhar\b|\budhaar\b|\bkhata\b|\bbaki\b|\bbaqaya\b|\bbill\b|\bunpaid\b/,
   customers: /\bcustomer\b|\bgrahak\b/,
   newSale: /\bnayi\s*sale\b|\bnew\s*sale\b|\bpos\s*kholo\b|\bcheckout\b/,
   today: /\baaj\b/,
